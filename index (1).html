@@ -1,0 +1,842 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>S METAL TECH | QC & QA SM | SMT 6.0 V - RELEASE RC2 HOTFIX 3</title><style>
+*{box-sizing:border-box}body{margin:0;background:#edf5ef;color:#24583d;font:16px system-ui}main{max-width:960px;margin:auto;padding:16px}header,section,.tile{background:white;border:1px solid #dce8df;border-radius:15px;padding:20px}header{border-bottom:4px solid #498564}h1,h2,h3,p{margin:0 0 10px}small{color:#63806d}button,input{font:inherit;padding:12px;border-radius:9px;border:1px solid #b8cbbd}button{cursor:pointer;background:#397452;color:white}button:disabled{cursor:default;opacity:.6}input{width:100%;margin:6px 0 14px}label{display:block}form{max-width:440px;margin:30px auto}form button{width:100%}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.tile{text-align:left;color:#24583d;min-height:110px;display:flex;flex-direction:column;gap:7px}.tile b{font-size:17px}.tile .sym{font-size:26px;color:var(--accent,#397452)}.wide{grid-column:1/-1}.locked{color:#82968a}.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0}.muted{color:#63806d}.notice{background:#f8f1e6;color:#795a2d;padding:12px;border-radius:8px;margin:12px 0}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;color:#263d30}th,td{padding:9px;text-align:left;border-bottom:1px solid #dce8df}th{background:#e5f0e8}footer{text-align:center;padding:20px;color:#63806d} [hidden]{display:none!important} @media(max-width:500px){main{padding:10px}.tile{padding:12px}.tile b{font-size:14px}header{padding:15px}}@media print{header,footer,.bar,button,input,.notice{display:none!important}body{background:white}section{border:0}main{max-width:none}}
+table{background:white}.reporthead{margin:12px 0}.printonly{display:none}@page{size:A4 landscape;margin:9mm}@media print{.printonly{display:block}.scroll{overflow:visible}table{font-size:10px}td,th{padding:4px}thead{display:table-header-group}tr{break-inside:avoid}.reporthead{font-size:10px}} select{font:inherit;width:100%;padding:12px;border:1px solid #b8cbbd;border-radius:9px;background:white;margin:8px 0 14px;color:#24583d}#page section{margin:10px 0} .scroll input{min-width:90px;margin:0}</style><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script></head><body><main><header><h1>S METAL TECH</h1><small>QC &amp; QA SM | SYSTEM SMT 6.0 V - RELEASE RC2 HOTFIX 3 — REVIEW</small><div id="identity" class="bar" hidden><span id="who"></span><button id="notification" type="button" aria-expanded="false">แจ้งเตือน</button><button id="logout">ออกจากระบบ</button></div><section id="notificationPanel" hidden></section></header><form id="login"><section><h2>Employee Login</h2><label for="emp">รหัสพนักงาน</label><input id="emp" name="username" required autocomplete="username"><label for="pw">PIN / Password (Engineer)</label><input id="pw" name="password" type="password" required autocomplete="current-password"><label><input id="rememberEmployee" type="checkbox" style="width:auto;margin:6px"> จดจำรหัสพนักงานบนอุปกรณ์นี้</label><label><input id="rememberSession" type="checkbox" style="width:auto;margin:6px"> คงสถานะเข้าสู่ระบบ (อุปกรณ์ส่วนตัวเท่านั้น)</label><p><small>ไม่บันทึก PIN/Password ในเว็บ; หากกดออกจากระบบต้องเข้าสู่ระบบใหม่</small></p><button id="go">เข้าสู่ระบบ</button><p><small>ลืมรหัส ติดต่อ Engineer</small></p></section></form><p id="msg" role="status"></p><div id="app" hidden><div id="nav" class="bar" hidden><button id="sectionBack" hidden></button><button id="back">กลับหน้าหลัก</button></div><div id="page"></div></div><footer>S METAL TECH | QC &amp; QA SYSTEM</footer></main><script>
+'use strict';const base='https://zbzntyllcfekoaocpukp.supabase.co',key='sb_publishable_gdTQ_E2F6DQVuBdAublQZQ_asYRmyG1';const $=id=>document.getElementById(id);let token=null,profile=null,uid=null,expiry=0,epoch=0;const msg=s=>$('msg').textContent=s;async function api(path,body,auth=token){const r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{apikey:key,'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});if(!r.ok){let x=await r.json().catch(()=>({}));throw Error([r.status,x.code,x.message,x.details,x.hint].filter(Boolean).join(' | '));}const raw=await r.text();return raw.trim()?JSON.parse(raw):null}
+function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}function tile(grid,title,sub,symbol,fn,color,wide=false){const b=el('button',undefined,'tile'+(wide?' wide':'')+(!fn?' locked':''));b.type='button';b.style.setProperty('--accent',color||'#397452');b.append(el('span',symbol,'sym'),el('b',title),el('small',sub));if(fn)b.onclick=fn;else b.disabled=true;grid.append(b);return b}let sectionParent=null;function page(title){stopScan();epoch++;$('sectionBack').hidden=!title||!sectionParent||title==='03 FG STOCK'||title==='06 QUALITY MANAGEMENT';$('sectionBack').textContent=sectionParent===fg?'กลับเมนู 03':'กลับเมนู 06';$('sectionBack').onclick=()=>sectionParent?.();$('page').replaceChildren();$('nav').hidden=!title;if(title)$('page').append(el('h2',title));return $('page')}function notice(p,t){p.append(el('p',t,'notice'))}function grid(p){let g=el('div',undefined,'grid');p.append(g);return g}function home(){sectionParent=null;let p=page(),g=grid(p);tile(g,'01 PO MONITORING','ติดตามใบสั่งผลิต | LOCKED','▤',null,null,true);tile(g,'02 PRODUCTION TRACKING','ติดตามการผลิต | LOCKED','▥');const fgTile=tile(g,'03 FG STOCK','คลังสินค้าสำเร็จรูป | LOCKED','▣',null);const fgEpoch=epoch;if(fgRoleAllowed())rpc('smt6_fg_can_read').then(ok=>{if(ok===true&&fgEpoch===epoch&&fgTile.isConnected){fgTile.disabled=false;fgTile.classList.remove('locked');fgTile.querySelector('small').textContent='คลังสินค้าสำเร็จรูป';fgTile.onclick=fg}}).catch(()=>{});tile(g,'04 TRACEABILITY','ตรวจสอบย้อนกลับ | LOCKED','▦');tile(g,'05 DRAWING & DOCUMENT CONTROL','ควบคุมเอกสาร | LOCKED','▧');tile(g,'06 QUALITY MANAGEMENT','ระบบจัดการคุณภาพ','✓',qm);tile(g,'07 STOCK R/M','คลังวัตถุดิบ | LOCKED','▥');if(profile.role==='engineer'){p.append(el('h3','MANAGEMENT'));tile(grid(p),'Employee Management','ทะเบียน / ตรวจสอบ Excel','♙',b3Employees,null,true);tile(grid(p),'Material Master','วัสดุสำหรับคำนวณ NG','▤',b3Materials,null,true)}else{const e=epoch;rpc('smt6_b3_employee_can_manage').then(ok=>{if(e===epoch&&ok===true)tile(grid(p),'Employee Management','ทะเบียน / ตรวจสอบ Excel','♙',b3Employees,null,true)}).catch(()=>{})}}function pending(t){if(['Ready to Ship','Item Management'].includes(t)&&!fgManager()){fg();return}let p=page(t);notice(p,'ยังไม่เปิดใช้งานจริงใน Pilot นี้ ไม่มีการบันทึกข้อมูล');}function fgManager(){return ['engineer','planning'].includes(profile?.role)}
+function fgRoleAllowed(){return ['qc','qa','engineer','admin','planning'].includes(String(profile?.role||'').toLowerCase())}function claimRoleAllowed(){return ['qc','qa','engineer','admin'].includes(String(profile?.role||'').toLowerCase())}async function fg(){if(!fgRoleAllowed()){home();return}const entry=epoch;let allowed=false;try{allowed=await rpc('smt6_fg_can_read')}catch{}if(entry!==epoch)return;if(allowed!==true){home();return}sectionParent=fg;let p=page('03 FG STOCK'),g=grid(p);for(const [t,s,i,c] of [['Stock IN','รับสินค้าสำเร็จรูป','＋','#398363'],['Stock OUT','เบิกออก / ส่งมอบ','−','#b85d5d'],['Stock Count','ตรวจนับประจำเดือน','▤','#537da7'],['Stock History','ประวัติและรายงาน','◷','#64748b'],['Current Stock','ภาพรวมคลังสินค้า','▣','#43878a'],['PO & Stock Monitoring','ติดตาม PO และ Stock','▦','#b58139']]){if(!fgManager()&&['Current Stock','PO & Stock Monitoring'].includes(t))continue;tile(g,t,s,i,t==='Current Stock'?stock:t==='Stock History'?history:t==='Stock IN'?()=>b3Move('IN'):t==='Stock OUT'?()=>b3Move('OUT'):t==='Stock Count'?countPilot:t==='PO & Stock Monitoring'?poPilot:()=>pending(t),c);}tile(grid(p),'Ready to Ship','QC สแกนใบผลิต / โซน PO','▣',b3Ready);tile(grid(p),'Stock Aging','อายุสินค้าคงคลัง','◷',b3Aging);tile(grid(p),'FG Rework & Scrap','แก้ไข / ทิ้ง','−',b3Rework);tile(grid(p),'Item Requests','คำขอลงทะเบียนสินค้า','▤',b3Requests);if(fgManager())tile(grid(p),'Item Management','ทะเบียนสินค้า','▤',itemManage);let overview=el('section');overview.append(el('h3','STOCK OVERVIEW'),el('p','กำลังโหลด...'));p.append(overview);let e=epoch;(async()=>{try{await member();let a=await rpc('smt6_fg_read');if(e!==epoch)return;overview.replaceChildren(el('h3','STOCK OVERVIEW'));smt6Totals(overview,a);await b3Overview(overview,e);}catch(x){if(e===epoch)overview.replaceChildren(el('h3','STOCK OVERVIEW'),el('p',x.message))}})();notice(p,'RELEASE RC2 HOTFIX 3 — ตรวจสอบการทำงานบนมือถือ')}
+async function myClaim(){let p=page('My Claim'),e=epoch;try{let rows=await rpc('smt6_b3_claim_rows');let extra=new Map((await rpc('smt6_b3_claim_details')).map(x=>[x.claim_id,x]));rows=rows.filter(r=>r.can_ack||!r.team_visible).map(r=>({...r,...extra.get(r.claim_id)}));if(e!==epoch)return;let area=el('div'),bar=el('div');p.append(bar,area);let now=new Date(Date.now()+7*3600000),start=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+2)%7));let first=start.toISOString().slice(0,10);start.setUTCDate(start.getUTCDate()+7);let end=start.toISOString().slice(0,10);let current=r=>r.claim_date>=first&&r.claim_date<end;let groups=[rows.filter(current),rows.filter(r=>!r.acknowledged&&!current(r)),rows.filter(r=>r.acknowledged&&!current(r))];function draw(i){area.replaceChildren();if(!groups[i].length)area.append(el('p','ไม่มีรายการ'));for(let r of groups[i]){let b=el('section');b.append(el('h3',r.issue||'ไม่ระบุปัญหา'),el('p',[String(r.claim_id).slice(0,11),r.claim_date,r.department,r.owner_name,r.job,r.item,r.drawing].filter(Boolean).join(' | ')),el('p','NG: '+(r.qty||'—')+' PCS | รูปหลักฐาน: '+(r.pics||[]).length+' | '+(r.acknowledged?'รับทราบแล้ว':'รอรับทราบ')));let detail=el('details');detail.append(el('summary','ดูรายละเอียด Claim'),el('p','Claim ID: '+r.claim_id),el('p','Job: '+(r.job||'ไม่ระบุ')),el('p','Item: '+(r.item||'ไม่ระบุ')+' | Drawing: '+(r.drawing||'ไม่ระบุ')+' | PO: '+(r.po||'ไม่ระบุ')),el('p','NG: '+r.qty+' PCS'),el('p',r.improve||''));b.append(detail);for(let pic of (Array.isArray(r.pics)?r.pics:[])){let src=typeof pic==='string'?pic:pic.data||pic.src;if(typeof src==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(src)){let im=el('img');im.src=src;im.style.cssText='width:128px;height:96px;object-fit:contain;margin:6px;cursor:zoom-in;border:1px solid #dce9df;border-radius:8px';im.loading='lazy';im.alt='Claim evidence';im.onclick=()=>{let d=el('dialog'),large=el('img');large.src=src;large.style.cssText='max-width:90vw;max-height:80vh;object-fit:contain';d.append(large);action(d,'ปิด',()=>{d.close();d.remove()});document.body.append(d);d.showModal()};detail.append(im)}}let a=el('button',r.acknowledged?'รับทราบแล้ว':r.can_ack?'ยืนยันรับทราบ':'รอผู้รับผิดชอบรับทราบ');a.disabled=r.acknowledged||!r.can_ack;a.onclick=async()=>{a.disabled=true;try{await rpc('smt6_b3_claim_ack',{p_claim_id:r.claim_id});refreshNotifications();if(e===epoch)myClaim()}catch(x){a.disabled=false;alert(x.message)}};b.append(a);area.append(b)}}['สัปดาห์นี้','งานค้าง','ประวัติ'].forEach((t,i)=>action(bar,t+' ('+groups[i].length+')',()=>draw(i)));draw(0)}catch(x){if(e===epoch)notice(p,x.message)}}
+async function qualitySharing(){let p=page('Quality Sharing'),e=epoch;try{let rows=await rpc('smt_quality_sharing_v4c');if(e!==epoch)return;let departments=[...new Set(['Cutting','Bending & Spot','Grinding','Welding Big Part','Welding Small Part','Robot Welding','Laser Welding','Engineer',...rows.map(r=>r.department||'ไม่ระบุ')])];let dept=selectField(p,'กระบวนการ',['ทุกกระบวนการ',...departments]);let area=el('div');p.append(area);function draw(){area.replaceChildren();for(let d of departments){if(dept.value!=='ทุกกระบวนการ'&&dept.value!==d)continue;let a=rows.filter(r=>(r.department||'ไม่ระบุ')===d).sort((a,b)=>Number(b.total)-Number(a.total));let b=el('section');b.append(el('h3',d==='Welding'?'Welding (ข้อมูลเดิม)':d),el('p',a.reduce((n,r)=>n+Number(r.total),0)+' Cases'));if(a.length)report(b,['Issue','Cases'],a.map(r=>[r.issue||'ไม่ระบุ',r.total]));else b.append(el('p','ไม่พบ Claim ที่บันทึกด้วยชื่อแผนกนี้'));area.append(b)}}dept.onchange=draw;draw();notice(p,'สรุป Internal Claim ทุกช่วงเวลา ไม่เปิดเผยข้อมูลบุคคลหรือรูปภาพ; แผนกเก่าคงชื่อเดิม')}catch(x){if(e===epoch)notice(p,x.message)}}
+function qm(){sectionParent=qm;let p=page('06 QUALITY MANAGEMENT'),g=grid(p);for(const [t,s,i] of [['My Claim','รายการปัญหาของตนเอง / ทีม','▤'],['Quality Sharing','เรียนรู้ปัญหาข้ามแผนก','▦'],['Customer Claim','CCR / CPR','▧'],['Internal Claim','ระบบ V4 เดิม','▤'],['NG & Scrap','แจ้ง NG ชิ้น / ตัว','−'],['Quality Dashboard','ภาพรวมคุณภาพ','▥']]){if(t==='Customer Claim'&&profile.role!=='engineer')continue;if(t==='Internal Claim'){const b=tile(g,t,s+' | LOCKED',i,null);const e=epoch;if(claimRoleAllowed())api('/rest/v1/ic_members?select=role&uid=eq.'+encodeURIComponent(uid)).then(m=>{if(e===epoch&&b.isConnected&&Array.isArray(m)&&m.length===1){b.disabled=false;b.classList.remove('locked');b.querySelector('small').textContent=s;b.onclick=claimAccess}}).catch(()=>{});continue;}tile(g,t,s,i,t==='NG & Scrap'?ngRead:t==='My Claim'?myClaim:t==='Quality Sharing'?qualitySharing:t==='Quality Dashboard'?qualityDash:()=>pending(t));}tile(g,'NG History — ตัว','ประวัติ NG ตัว / Export','▤',()=>b3NGHistory('whole'));tile(g,'NG History — ชิ้น','ประวัติ NG ชิ้น / Export','▤',()=>b3NGHistory('component'));if(['engineer','qc'].includes(profile.role))tile(g,'Monthly Material Loss','สรุปเหล็กสูญเสียรายเดือน','▥',()=>b3NGHistory('monthly'));if(profile.leader_scopes?.length)tile(g,'Team Summary','รายงานเฉพาะแผนกที่ได้รับสิทธิ์','▥',teamSummary);if(!profile.leader_scopes?.length)notice(p,'Team Summary: บัญชีนี้ไม่มีขอบเขตหัวหน้าในฐานข้อมูล');notice(p,'RELEASE RC2 HOTFIX 3')}
+const claimDocument="<!doctype html><html lang=\"th\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>SMT Internal Claim V4</title><style>\n*{box-sizing:border-box}body{margin:0;background:#EDF5EF;color:#24583D;font:15px system-ui,sans-serif}header{padding:22px;background:#FFFFFF;border-bottom:1px solid #D5E5DA}h1,h2,h3{margin:0 0 14px}small{color:#63806D}nav{display:flex;gap:8px;flex-wrap:wrap;padding:14px;background:#FFFFFF}button,input,select,textarea{font:inherit;border:1px solid #A7BFB0;border-radius:7px;padding:10px}button{cursor:pointer;background:#397452;color:white}button:hover{background:#498564}main{padding:20px;max-width:1600px;margin:auto}.panel{background:#FFFFFF;border:1px solid #D5E5DA;border-radius:12px;padding:18px;margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.field{display:grid;gap:5px;margin-bottom:12px}input,select,textarea{width:100%;background:#EDF5EF;color:white}label{color:#b9d1ef}.bar{height:13px;border-radius:5px;background:#30405a;margin:5px 0 12px}.bar i{display:block;height:100%;border-radius:5px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;background:white;color:#FFFFFF}th,td{border:1px solid #a8b4c1;padding:6px;text-align:center}th{background:#dce8f5}th.vert{height:240px;vertical-align:bottom;padding:4px;min-width:30px}th.vert span{writing-mode:vertical-rl;transform:rotate(180deg);display:inline-block;font-size:12px}td:first-child{text-align:left;min-width:190px}td.hit{background:#fff1b8;cursor:pointer}td.repeat{background:#ffd4d4;cursor:pointer}td.total{background:#dce8f5;font-weight:bold}.group td{background:#d1e8d0;font-weight:bold}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}.claim{border:1px solid #A7BFB0;border-radius:8px;padding:12px;break-inside:avoid}.claim img{width:100%;height:160px;object-fit:contain;background:#e6edf4;cursor:zoom-in}.muted{color:#63806D}.red{color:#ff9292}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.toolbar input,.toolbar select{width:auto}#printhead{display:none}@page{size:A4 landscape;margin:8mm}@media print{body,main,.panel{background:white;color:black;margin:0;padding:0;border:0}header,nav,.toolbar,.noprint,small{display:none!important}#printhead{display:block;margin-bottom:10px}.scroll{overflow:visible}table{table-layout:fixed;font-size:8px}th.vert{height:125px;min-width:0;padding:1px}th.vert span{font-size:7px}td,th{padding:2px}td:first-child{min-width:0;width:120px}th:first-child{width:120px}thead{display:table-header-group}.cards{grid-template-columns:repeat(3,1fr);gap:6px}.claim{color:black;border:1px solid #aaa;padding:6px;font-size:10px}.claim img{height:95px}.red,.muted{color:black}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}}\n@media screen{.cards{align-items:start}.claim img{height:auto;max-height:240px}.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:8px}.people button{text-align:left;min-height:60px}.scroll th:first-child,.scroll td:first-child{position:sticky;left:0;background:#edf4fb;z-index:1}.scroll .group td{position:static;background:#d1e8d0}.toolbar select{max-width:100%}}@media screen and (max-width:600px){header{padding:14px}h1{font-size:23px}main{padding:10px}nav{padding:8px;gap:5px}nav button{flex:1 1 42%;min-height:44px}button,input,select,textarea{font-size:16px;min-height:44px}.grid,.cards{grid-template-columns:minmax(0,1fr)}.panel{padding:12px}.toolbar input,.toolbar select{max-width:100%}.toolbar{gap:6px}.scroll td:first-child,.scroll th:first-child{min-width:125px;max-width:125px;font-size:11px}.claim{overflow-wrap:anywhere}}@media print{.people,.screenonly{display:none!important}.claim img{max-width:100%}} @media screen{#view>.grid:first-child>.panel:nth-child(1) h1{color:#60a5fa}#view>.grid:first-child>.panel:nth-child(2) h1{color:#2dd4bf}#view>.grid:first-child>.panel:nth-child(3) h1{color:#fbbf24}#refreshStatus{align-self:center;color:#63806D;font-size:13px}}@media print{.cards{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.claim img{height:auto;max-height:115mm;width:100%;object-fit:contain}.claim{font-size:11px;break-inside:avoid}.claim p{margin:5px 0}#refreshStatus{display:none}} @media screen{body{background:#EDF5EF;color:#24382c}header,nav,.panel{background:#fff;border-color:#cbded0}header h1,h2,h3{color:#24583D}small,.muted,label{color:#456550}button{background:#397452;border-color:#397452;color:white}button:hover{background:#24583D}input,select,textarea{background:white;color:#24382c;border-color:#b7cdbd}.claim{border-color:#b7cdbd}.bar{background:#e5f0e8}.red{color:#a13d3d}.scroll th:first-child,.scroll td:first-child{background:#edf5ef}a{color:#24583D}}input,select,textarea{color:#24583D;background:white} [hidden]{display:none!important} table{color:#24382c}th{background:#e5f0e8;color:#24583d}.people button small{color:#fff}label{color:#456550}main{padding:8px}nav{padding:8px} @media print{table{color:black}} input,select,textarea{color:#24583D}label{color:#24583D}select{appearance:auto;-webkit-appearance:menulist} @media(max-width:600px){main{padding:8px}.panel{padding:12px}.grid{grid-template-columns:minmax(0,1fr)}input,select,textarea{min-width:0;font-size:16px}} </style><section id=\"login\" class=\"panel\" style=\"max-width:520px;margin:24px auto\"><h2>SMT Internal Claim V4</h2><form onsubmit=\"loginOnline(event)\"><input type=\"hidden\" name=\"url\" value=\"https://zbzntyllcfekoaocpukp.supabase.co\"><input type=\"hidden\" name=\"key\" value=\"sb_publishable_gdTQ_E2F6DQVuBdAublQZQ_asYRmyG1\"><label class=\"field\">Email<input name=\"email\" type=\"email\" required></label><label class=\"field\">Password<input name=\"password\" type=\"password\" required></label><button>เข้าสู่ระบบ</button><p id=\"status\" role=\"alert\"></p></form><form id=\"recovery\" hidden onsubmit=\"resetOnline(event)\"><h3>ตั้งรหัสผ่านใหม่</h3><label class=\"field\">รหัสผ่านใหม่<input name=\"password\" type=\"password\" minlength=\"8\" required autocomplete=\"new-password\"></label><label class=\"field\">ยืนยันรหัสผ่าน<input name=\"confirm\" type=\"password\" minlength=\"8\" required autocomplete=\"new-password\"></label><button>บันทึกรหัสผ่านใหม่</button><p id=\"resetStatus\" role=\"alert\"></p></form></section><div id=\"app\" hidden><nav><button onclick=\"show('dash')\">Dashboard</button><button onclick=\"show('entry')\">+ บันทึกเครม</button><button onclick=\"show('matrix')\">ตารางภาพรวม</button><button onclick=\"show('photos')\">ปัญหา</button><button onclick=\"show('history')\">ประวัติ / แก้ไข</button><button id=\"refreshBtn\" onclick=\"refreshOnline()\">อัปเดตข้อมูล</button><span id=\"refreshStatus\" role=\"status\"></span></nav><main><div class=\"toolbar noprint\"><select id=\"period\" onchange=\"render()\"><option value=\"week\">รายสัปดาห์</option><option value=\"month\">รายเดือน</option><option value=\"year\">รายปี</option></select><button onclick=\"shift(-1)\">‹</button><input type=\"date\" id=\"day\" value=\"2026-11-25\" onchange=\"render()\"><button onclick=\"shift(1)\">›</button><button onclick=\"currentWeek()\">สัปดาห์นี้</button><select id=\"weeks\" onchange=\"pickWeek(this.value)\"></select><strong id=\"range\"></strong></div><p class=\"muted noprint\">รอบศุกร์–พฤหัสบดี · พิมพ์วันพฤหัสบดี · ประชุมวันศุกร์</p><div id=\"printhead\"></div><div id=\"view\"></div></main></div><script src=\"https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2\"><\/script><script>\nlet roster=[];const weldingGroups=['Welding Big Part','Welding Small Part','Robot Welding','Laser Welding'];const individual=d=>['Welding Big Part','Welding Small Part','Robot Welding','Laser Welding'].includes(d);const baseIssues=[\"ไม่ได้ทำ Chemfer จาก Programs cutting\", \"พับชิ้นส่วนไม่ได้ระยะ / พับชิ้นส่วนกลับด้าน\", \"เชื่อม Nut / Boss / Pin / Stay ไม่แข็งแรง\", \"เชื่อมPartไม่แข็งแรง,ลืมเชื่อมMIG,ลืมเชื่อมตลอดแนว,ไม่ได้เชื่อมกันแตก\", \"เชื่อม Part ไม่ได้ระยะ\", \"เชื่อม Nut ละลายเสียรูป\", \"เชื่อม Nut / Boss / Stud เอียง\", \"เชื่อมนูน\", \"เชื่อมชิ้นส่วนประกอบกลับด้าน\", \"ไม่ได้เชื่อมอุดรูมาร์ค\", \"ไม่ได้เชื่อม Part / Nut / Boss / Stud / Stay\", \"เชื่อมNUTผิดตำแหน่ง\", \"เชื่อมNUTผิดสเป็ค\", \"เชื่อมทะลุ\", \"รู Tap เอียง\", \"ไม่ได้ Tap เกลียว\", \"สะเก็ดเชื่อมในเกลียว Nut / Boss / Socket\", \"ระยะทะแยงมุมไม่ได้\", \"เจียรแนวเชื่อมออกไม่หมด / เจียรแหว่ง\", \"ไม่เจียร์ขอบ / รอยลึก / เจียร์โดน Burring\", \"ลวดเชื่อมติดคาชิ้นงาน / สะเก็ดเชื่อมกระเด็นติดผิวชิ้นงาน\", \"ชิ้นงานไม่ได้ฉาก\", \"เชื่อม Spot Nut ไม่ตรงรู Hole\"];let records=[],page='dash',filter=null,editing=null;const $=id=>document.getElementById(id),esc=x=>String(x??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));const fmt=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');const date=s=>new Date(s+'T12:00:00');let client=null,session=null,role='',snapshot=[];\nasync function loadOnline(){let {data,error}=await client.from('ic_claims').select('payload');if(error)throw error;records=data.map(x=>x.payload);snapshot=JSON.parse(JSON.stringify(records));render()}\nlet bridgeSeq=0;const bridgePending=new Map();function parentRPC(name,args){return new Promise((resolve,reject)=>{const id=++bridgeSeq;const timer=setTimeout(()=>{bridgePending.delete(id);reject(Error('Request timeout; check history before retry'))},30000);bridgePending.set(id,{resolve,reject,timer});parent.postMessage({type:'SMT_CLAIM_RPC',id,name,args},'*')})}window.addEventListener('message',ev=>{if(ev.source!==parent||ev.data?.type!=='SMT_CLAIM_RESULT')return;const p=bridgePending.get(ev.data.id);if(!p)return;clearTimeout(p.timer);bridgePending.delete(ev.data.id);if(ev.data.error)p.reject(Error(ev.data.error));else p.resolve(ev.data.result)});\nasync function persist(){if(role!=='editor')throw Error('Read only');let old=new Map(snapshot.map(r=>[r.id,JSON.stringify(r)]));let changed=records.filter(r=>old.get(r.id)!==JSON.stringify(r));let removed=snapshot.filter(r=>!records.some(x=>x.id===r.id)).map(r=>r.id);await parentRPC('ic_apply',{changes:changed,removals:removed});await loadOnline();if(changed.some(r=>!records.some(x=>x.id===r.id)))throw Error(\"ไม่พบ Claim หลังบันทึก กรุณาตรวจประวัติก่อนลองใหม่\")}\nasync function loginOnline(e){e.preventDefault();let f=new FormData(e.target);try{if(!client) initAuth();let {data,error}=await client.auth.signInWithPassword({email:f.get('email'),password:f.get('password')});if(error)throw error;session=data.session;let r=await client.from('ic_members').select('role').eq('uid',session.user.id).single();if(r.error)throw r.error;role=r.data.role;let q=await client.from('ic_roster').select('name,dept,nick').order('position');if(q.error)throw q.error;roster=q.data.map(x=>[x.name,x.dept==='Robot welding'?'Robot Welding':x.dept,x.nick]).filter(x=>x[1]!=='Welding');await loadOnline();document.getElementById('login').hidden=true;document.getElementById('app').hidden=false;document.querySelectorAll('nav button').forEach(b=>{if(role!=='editor'&&/entry|history/.test(b.getAttribute('onclick')))b.hidden=true});}catch(err){document.getElementById('status').textContent=err.message||String(err)}}\nfunction initAuth(){if(client)return;let f=new FormData(document.querySelector('#login form'));client=supabase.createClient(f.get('url').trim(),f.get('key').trim(),{auth:{persistSession:false,detectSessionInUrl:true}});client.auth.onAuthStateChange((event)=>{if(event==='PASSWORD_RECOVERY'){document.querySelector('#login form').hidden=true;$('recovery').hidden=false;}});}\nasync function resetOnline(e){e.preventDefault();let f=new FormData(e.target),out=$('resetStatus');if(f.get('password')!==f.get('confirm')){out.textContent='รหัสผ่านไม่ตรงกัน';return;}let b=e.target.querySelector('button');b.disabled=true;try{let {error}=await client.auth.updateUser({password:f.get('password')});if(error)throw error;await client.auth.signOut();history.replaceState(null,'',location.pathname);e.target.reset();e.target.hidden=true;document.querySelector('#login form').hidden=false;$('status').textContent='ตั้งรหัสผ่านใหม่สำเร็จ กรุณาเข้าสู่ระบบ';}catch(err){out.textContent=err.message||String(err)}finally{b.disabled=false}}\nasync function logoutOnline(){parent.postMessage({type:'SMT_CLAIM_EXIT'},'*')}\nasync function refreshOnline(){let b=$(\"refreshBtn\"),t=$(\"refreshStatus\");b.disabled=true;t.textContent=\"กำลังอัปเดต…\";try{await loadOnline();t.textContent=\"อัปเดตสำเร็จ \"+new Date().toLocaleTimeString(\"th-TH\")}catch(e){t.textContent=\"อัปเดตไม่สำเร็จ: \"+e.message}finally{b.disabled=false}}\nfunction bounds(){let d=date($('day').value),a=new Date(d),b=new Date(d);if($('period').value==='week'){a.setDate(a.getDate()-(a.getDay()+2)%7);b=new Date(a);b.setDate(b.getDate()+6)}else if($('period').value==='month'){a.setDate(1);b=new Date(a.getFullYear(),a.getMonth()+1,0)}else{a=new Date(d.getFullYear(),0,1);b=new Date(d.getFullYear(),11,31)}return [fmt(a),fmt(b)]}function shift(n){let [a]=bounds(),d=date(a),p=$('period').value;if(p==='week')d.setDate(d.getDate()+7*n);else if(p==='month')d.setMonth(d.getMonth()+n);else d.setFullYear(d.getFullYear()+n);$('day').value=fmt(d);render()}function selected(){let [a,b]=bounds();return records.filter(r=>r.date>=a&&r.date<=b)}function show(p){if(role!=='editor'&&['entry','history'].includes(p))return;page=p;filter=p==='photos'?{k:'dept',v:peopleDept}:null;editing=null;render()}function issues(){return [...new Set([...baseIssues,...records.map(r=>r.issue)])]}function count(rs,key){let m={};rs.forEach(r=>m[r[key]]=(m[r[key]]||0)+1);return Object.entries(m).sort((a,b)=>b[1]-a[1])}function drill(k,v){page='photos';filter={k,v};if(k==='owner')peopleDept=roster.find(x=>x[0]===v)?.[1]||peopleDept;render();window.scrollTo(0,0)}function bars(title,rs,k){let a=count(rs,k),max=a[0]?.[1]||1;return `<section class=\"panel\"><h3 style=\"color:#24583d\">${title}</h3>${a.map(([n,v],i)=>`<div style=\"cursor:pointer\" data-k=\"${k}\" data-v=\"${esc(n)}\" onclick=\"drill(this.dataset.k,this.dataset.v)\">${esc(n)} <b style=\"float:right\">${v} ครั้ง</b><div class=\"bar\"><i style=\"width:${v/max*100}%;background:${['#60a5fa','#2dd4bf','#fbbf24','#a78bfa','#fb7185'][i%5]}\"></i></div></div>`).join('')||'ยังไม่มีข้อมูล'}</section>`}function render(){let rs=selected(),[a,b]=bounds();$('range').textContent=a+' ถึง '+b;updateWeeks();$('printhead').innerHTML='<h2>S METAL TECH — INTERNAL CLAIM</h2>'+esc(a+' ถึง '+b)+' | PILOT';let h='';if(page==='dash'){h=`<div class=\"grid\"><div class=\"panel\">จำนวนเครม<h1>${rs.length} ครั้ง</h1></div><div class=\"panel\">ผู้รับผิดชอบที่มีเครม<h1>${new Set(rs.map(r=>r.owner)).size}</h1></div><div class=\"panel\">จำนวนชิ้นตามรายการเครม<h1>${rs.reduce((s,r)=>s+r.qty,0)}</h1><small>อาจซ้ำหากชิ้นเดียวมีหลายปัญหา</small></div></div><div class=\"grid\">${bars('01 ปัญหาที่พบมากที่สุด',rs,'issue')}${bars('02 สถิติเครมรายแผนก',rs,'dept')}</div>${bars('03 สถิติเครมรายพนักงาน',rs.filter(r=>individual(r.dept)),'owner')}`}else if(page==='entry'){let r=editing||{};h=`<section class=\"panel\"><h2>${editing?'แก้ไข':'บันทึก'} Internal Claim</h2><form id=\"form\" onsubmit=\"save(event)\"><div class=\"grid\"><div><label class=\"field\">วันที่พบ<input name=\"date\" type=\"date\" required value=\"${esc(r.date||fmt(new Date()))}\"></label><label class=\"field\">ชื่องาน<input name=\"job\" required value=\"${esc(r.job)}\"><select id=\"rc2JobMode\" aria-label=\"ประเภทการค้นหา\" onchange=\"rc2ScheduleJobs(true)\"><option value=\"item\">Item Code</option><option value=\"job\">Job Name</option><option value=\"drawing\">Drawing No.</option></select><input id=\"rc2JobQuery\" placeholder=\"ค้นหารหัสขึ้นต้น\" aria-label=\"ค้นหาชื่องาน\" autocomplete=\"off\" maxlength=\"128\" oninput=\"rc2ScheduleJobs()\" onkeydown=\"if(event.key==='Enter'){event.preventDefault();rc2ScheduleJobs(true)}\"><select id=\"rc2Jobs\" aria-label=\"เลือกชื่องาน\" onchange=\"rc2PickJob(this.value)\"><option value=\"\">▼ เลือกชื่องาน</option></select><small id=\"rc2JobStatus\"></small></label><label class=\"field\">PO<input name=\"po\" value=\"${esc(r.po||'')}\"></label><label class=\"field\">Item Code<input name=\"item\" value=\"${esc(r.item||'')}\"></label><label class=\"field\">Drawing No.<input name=\"drawing\" value=\"${esc(r.drawing||'')}\"></label><label class=\"field\">แผนก<select name=\"dept\" id=\"dept\" onchange=\"owners()\">${[...new Set(roster.map(x=>x[1]))].map(x=>`<option ${x===r.dept?'selected':''}>${esc(x)}</option>`).join('')}</select></label><label class=\"field\">ผู้รับผิดชอบ<select name=\"owner\" id=\"owner\"></select></label></div><div><label class=\"field\">ปัญหา (เลือกหรือพิมพ์เพิ่ม)<input name=\"issue\" required value=\"${esc(r.issue)}\" placeholder=\"พิมพ์ค้นหาปัญหา\" oninput=\"rc2FilterIssues(this.value)\"><select id=\"rc2Issues\" aria-label=\"เลือกปัญหา\" onchange=\"if(this.value){this.form.elements.issue.value=this.value;rc2FilterIssues(String());this.value=this.form.elements.issue.value}\"><option value=\"\">▼ เลือกปัญหา</option>${issues().map(x=>`<option value=\"${esc(x)}\">${esc(x)}</option>`).join('')}</select></label><label class=\"field\">จำนวนชิ้น<input type=\"number\" name=\"qty\" min=\"1\" step=\"1\" required value=\"${r.qty||1}\"></label><label class=\"field\">สิ่งที่ต้องปรับปรุง<textarea name=\"improve\" rows=\"3\">${esc(r.improve)}</textarea></label><label class=\"field\">แนบรูปปัญหา (หลายรูปได้)<input type=\"file\" name=\"pics\" accept=\"image/*\" multiple></label></div></div><p>1 รายการ = 1 ปัญหา ต่อ 1 ผู้รับผิดชอบ = 1 เครม</p><button type=\"submit\">บันทึกเครม</button></form></section>`}else if(page==='matrix'){let is=issues(),rows=roster.filter(x=>individual(x[1])||x[0]===x[1]);for(const r of rs){if(!rows.some(x=>x[0]===r.owner&&x[1]===r.dept))rows.push([r.owner||'ไม่ระบุ',r.dept||'ไม่ระบุ','ประวัติ']);}rows.sort((a,b)=>a[1].localeCompare(b[1])||a[0].localeCompare(b[0]));h=`<div class=\"toolbar\"><button onclick=\"window.print()\">พิมพ์ตารางภาพรวม</button><button onclick=\"exportCSV()\">Export CSV (Excel)</button></div><section class=\"panel\"><h2>ตารางภาพรวมพนักงาน / แผนก</h2><p>ช่วงที่เลือก: ${rs.length} Cases | ทั้งหมด ${records.length} Cases — รายการเดิมที่ไม่ตรงทะเบียนแสดงแยกตามชื่อที่บันทึก</p><div class=\"scroll\"><table><thead><tr><th>พนักงาน / แผนก</th>${is.map(x=>`<th class=\"vert\"><span>${esc(x)}</span></th>`).join('')}<th>Total</th></tr></thead><tbody>${rows.map(([n,d,nick],i)=>`${i===0||rows[i-1][1]!==d?`<tr class=\"group\"><td colspan=\"${is.length+2}\">${esc(d)}</td></tr>`:''}<tr><td data-owner=\"${esc(n)}\" onclick=\"drill('owner',this.dataset.owner)\" style=\"cursor:pointer\">${esc(nick===n?n:n+' ('+nick+')')}</td>${is.map(x=>{let v=rs.filter(r=>r.owner===n&&r.dept===d&&r.issue===x).length;return `<td class=\"${v>1?'repeat':v?'hit':''}\" data-owner=\"${esc(n)}\" data-issue=\"${esc(x)}\" onclick=\"cell(this)\">${v||''}</td>`}).join('')}<td class=\"total\">${rs.filter(r=>r.owner===n&&r.dept===d).length}</td></tr>`).join('')}<tr><td>Total</td>${is.map(x=>`<td class=\"total\">${rs.filter(r=>r.issue===x).length}</td>`).join('')}<td class=\"total\">${rs.length}</td></tr></tbody></table></div></section>`}else{let list=rs.filter(r=>!filter||(filter.k==='cell'?r.owner===filter.v&&r.issue===filter.issue:r[filter.k]===filter.v));if(page==='history')list=rs;list.sort((a,b)=>a.dept.localeCompare(b.dept)||a.owner.localeCompare(b.owner)||a.date.localeCompare(b.date));h=`<div class=\"toolbar\"><select onchange=\"filter=this.value?{k:'owner',v:this.value}:null;render()\"><option value=\"\">ทุกคน / ทุกแผนก</option>${roster.filter(x=>individual(x[1])||x[0]===x[1]).map(x=>`<option value=\"${esc(x[0])}\" ${filter?.v===x[0]?'selected':''}>${esc(x[2])}</option>`).join('')}</select><button onclick=\"filter=null;render()\">ล้างตัวกรอง</button><button onclick=\"printAllPhotos()\">พิมพ์รายงานตามที่เลือก</button></div><h2>${page==='history'?'ประวัติ / แก้ไข ตามช่วงที่เลือก':'รูปปัญหาและสิ่งที่ต้องปรับปรุง'} (${list.length} เครม)</h2>${filter?`<p>${esc(filter.v)} ${esc(filter.issue)}</p>`:''}<div class=\"cards\">${list.map(r=>`<article class=\"claim\"><b>${esc(r.dept===r.owner?r.dept:r.dept+\" / \"+r.owner)}</b><p>${esc(r.date)} ${r.demo?'· DEMO':''}</p><b>${esc(r.job)}</b><p>${esc(r.item||\"\")} | ${esc(r.drawing||\"\")} | ${esc(r.po||\"\")}</p>${(r.pics||[]).map(p=>`<img loading=\"lazy\" decoding=\"async\" src=\"${esc(p)}\" onclick=\"zoom(this.src)\">`).join('')||'<p class=\"muted\">ยังไม่มีรูป</p>'}<p class=\"red\">${esc(r.issue)} · ${r.qty} PCS / 1 ครั้ง</p><b>สิ่งที่ต้องปรับปรุง</b><p>${esc(r.improve||'ยังไม่ระบุ')}</p>${page==='history'?`<button class=\"noprint\" data-id=\"${esc(r.id)}\" onclick=\"edit(this.dataset.id)\">แก้ไข</button> <button class=\"noprint\" data-id=\"${esc(r.id)}\" onclick=\"removeClaim(this.dataset.id)\">ลบ</button>`:''}</article>`).join('')||'ยังไม่มีรายการ'}</div>`}if(page==='photos'){if(filter?.k==='owner'||filter?.k==='cell'){let person=filter.v;h=`<div class=\"toolbar noprint\"><button onclick=\"chooseDept(peopleDept)\">← กลับไปเลือกพนักงาน</button></div><h2>${esc(person)}</h2>`+h.replace(/<select onchange=\"filter=this.value[\\s\\S]*?<\\/select><button onclick=\"filter=null;render\\(\\)\">ล้างตัวกรอง<\\/button>/,'');}else h=peoplePanel(rs)+h;}$('view').innerHTML=h;if(page==='entry'){owners(editing?.owner);rc2ScheduleJobs(true)}}function cell(el){if(!el.textContent)return;drill('owner',el.dataset.owner);filter.issue=el.dataset.issue;filter.k='cell';render()}function owners(v){let d=$('dept').value;let a=roster.filter(x=>x[1]===d&&(individual(d)||x[0]===d));$('owner').innerHTML=a.map(x=>`<option value=\"${esc(x[0])}\" ${x[0]===v?'selected':''}>${esc((x[3]?x[3]+' | ':'')+x[0]+(x[2]&&x[2]!==x[0]?' ('+x[2]+')':''))}</option>`).join('')}function pic(f){return new Promise((ok,no)=>{let reader=new FileReader();reader.onload=()=>{let im=new Image();im.onload=()=>{let c=document.createElement('canvas'),s=Math.min(1,1200/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8))};im.onerror=()=>no(new Error(\"Cannot decode image: \"+f.name));im.src=reader.result};reader.onerror=()=>no(new Error(\"Cannot read image: \"+f.name));reader.readAsDataURL(f)})}function safeUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;const h=Array.from(a,x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}async function save(e){e.preventDefault();if(role!=='editor'){alert('Read only: editor permission required');return}if(saving)return;saving=true;let btn=e.submitter||e.target.querySelector('button[type=submit],button:not([type])');if(btn)btn.disabled=true;let status=document.getElementById('claimSaveStatus');if(!status){status=document.createElement('p');status.id='claimSaveStatus';status.setAttribute('role','status');e.target.append(status)}status.textContent='กำลังบันทึก...';let before=records;let f=new FormData(e.target);try{let pics=[];for(let file of e.target.elements.namedItem(\"pics\").files)pics.push(await pic(file));let r={id:editing?.id||'IC-'+safeUUID(),date:f.get('date'),job:f.get('job'),po:f.get('po'),item:f.get('item'),drawing:f.get('drawing'),dept:f.get('dept'),owner:f.get('owner'),issue:f.get('issue'),qty:Number(f.get('qty')),improve:f.get('improve'),pics:[...(editing?.pics||[]),...pics],demo:editing?.demo||false};records=records.filter(x=>x.id!==r.id).concat(r);await persist();$('day').value=r.date;show('matrix');$('view').prepend(Object.assign(document.createElement('p'),{textContent:'บันทึกเครมสำเร็จ'}))}catch(e){records=before;let status=document.getElementById('claimSaveStatus');if(!status){status=document.createElement('p');status.id='claimSaveStatus';status.setAttribute('role','alert');document.getElementById('form')?.append(status)}status.textContent='บันทึกไม่สำเร็จ: '+e.message}finally{saving=false;if(btn)btn.disabled=false}}function edit(id){if(role!=='editor')return;editing=records.find(r=>r.id===id);page='entry';render()}async function removeClaim(id){if(role!=='editor')return;if(confirm('ลบรายการนี้?')){records=records.filter(r=>r.id!==id);await persist();render()}}function zoom(src){let d=document.createElement('dialog');d.innerHTML=`<button onclick=\"this.parentNode.remove()\">ปิด</button><br><img style=\"max-width:85vw;max-height:80vh\" src=\"${esc(src)}\">`;document.body.append(d);d.showModal()}function exportCSV(){let is=issues(),rs=selected(),a=[['พนักงาน / แผนก',...is,'Total'],...roster.filter(x=>individual(x[1])||x[0]===x[1]).map(([n])=>[n,...is.map(x=>rs.filter(r=>r.owner===n&&r.dept===d&&r.issue===x).length),rs.filter(r=>r.owner===n&&r.dept===d).length])];let b=new Blob(['\\ufeff'+a.map(r=>r.map(x=>'\"'+String(x).replaceAll('\"','\"\"')+'\"').join(',')).join('\\r\\n')],{type:'text/csv;charset=utf-8'}),l=document.createElement('a');l.href=URL.createObjectURL(b);l.download='SMT_Internal_Claim.csv';l.click();URL.revokeObjectURL(l.href)}async function printAllPhotos(){let imgs=[...document.querySelectorAll('.claim img')];imgs.forEach(i=>i.loading='eager');await Promise.all(imgs.map(i=>i.decode().catch(()=>{})));window.print()}\nlet saving=false,peopleDept='Welding';\nfunction friday(d){d=new Date(d);d.setDate(d.getDate()-(d.getDay()+2)%7);return fmt(d)}\nfunction currentWeek(){ $('period').value='week';$('day').value=fmt(new Date());filter=null;render() }\nfunction pickWeek(v){if(!v)return;$('period').value='week';$('day').value=v;filter=null;render()}\nfunction updateWeeks(){let now=friday(new Date()), starts=[now,...records.map(r=>friday(date(r.date)))];if($('period').value==='week')starts.push(bounds()[0]);$('weeks').innerHTML='<option value=\"\">เลือกสัปดาห์ / ประวัติ</option>'+[...new Set(starts)].sort().reverse().map(a=>{let b=date(a);b.setDate(b.getDate()+6);return `<option value=\"${a}\" ${$('period').value==='week'&&bounds()[0]===a?'selected':''}>${a===now?'สัปดาห์นี้':'ประวัติ'} · ${a} – ${fmt(b)}</option>`}).join('')}\nfunction chooseDept(d){peopleDept=d;filter={k:'dept',v:d};render()}\nfunction peoplePanel(rs){let ds=[...new Set([...roster.map(x=>x[1]),...weldingGroups])];let d=filter?.k==='dept'?filter.v:filter?.k==='owner'||filter?.k==='cell'?roster.find(x=>x[0]===filter.v)?.[1]||peopleDept:peopleDept;let members=roster.filter(x=>x[1]===d&&x[0]!==d);return `<section class=\"panel screenonly\"><h3>เลือกแผนก / พนักงาน</h3><div class=\"toolbar\">${ds.map(x=>`<button data-d=\"${esc(x)}\" onclick=\"chooseDept(this.dataset.d)\" ${x===d?'style=\"background:#498564\"':''}>${esc(x)}</button>`).join('')}</div><p><b>${esc(d)}</b> · ${rs.filter(r=>r.dept===d).length} ครั้ง</p><div class=\"people\">${members.map(([n,dep,nick])=>`<button data-n=\"${esc(n)}\" onclick=\"${individual(d)?\"drill('owner',this.dataset.n)\":\"chooseDept(this.closest('section').querySelector('[data-d][style]')?.dataset.d||peopleDept)\"}\">${esc(nick)} · ${individual(d)?rs.filter(r=>r.owner===n&&r.dept===d).length+' ครั้ง':'นับรวมแผนก'}<br><small>${esc(n)}</small></button>`).join('')}</div><p class=\"muted\">${individual(d)?'คลิกชื่อเพื่อดูเครมรายบุคคล':'เครมนับรวมที่แผนก'}</p><button data-d=\"${esc(d)}\" onclick=\"chooseDept(this.dataset.d)\">ดูทั้งแผนก</button> <button onclick=\"filter=null;render()\">ดูทั้งหมด</button></section>`}\n$('day').value=fmt(new Date());\nrender();\nwindow.addEventListener('message',async function boot(ev){if(ev.source!==parent||ev.data?.type!=='SMT_CLAIM_SESSION')return;window.removeEventListener('message',boot);try{const t=ev.data.token;client=supabase.createClient(ev.data.base,ev.data.key,{accessToken:async()=>t,auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});const r=await client.from('ic_members').select('role').eq('uid',ev.data.uid).single();if(r.error)throw r.error;role=r.data.role;const q=await client.rpc('smt_claim_roster_v4b');if(q.error)throw q.error;roster=q.data.filter(x=>x.active&&x.department!=='Welding').map(x=>[x.full_name,x.department,x.nickname,x.employee_id]);for(let d of ['Cutting','Bending & Spot','Grinding','Engineer'])if(roster.some(x=>x[1]===d))roster.push([d,d,d,'']);await loadOnline();$('login').hidden=true;$('app').hidden=false;document.querySelectorAll('nav button').forEach(b=>{if(role!=='editor'&&/entry|history/.test(b.getAttribute('onclick')))b.hidden=true});}catch(err){document.body.append(document.createTextNode('Internal Claim: '+(err.message||String(err))))}});$('login').hidden=true;new ResizeObserver(()=>parent.postMessage({type:'SMT_CLAIM_HEIGHT',height:document.documentElement.scrollHeight},'*')).observe(document.body);window.addEventListener('message',ev=>{if(ev.source!==parent||ev.data?.type!=='SMT_CLAIM_PO'||role!=='editor')return;let x=ev.data.po;if(!x)return;if(page==='entry'&&!confirm('ใช้ข้อมูล PO ที่สแกนกับฟอร์มนี้หรือไม่?'))return;if(page!=='entry')show('entry');let f=$('form');if(!f)return;for(let [k,v] of Object.entries({job:x.description,po:x.production_order_no,item:x.material_no,drawing:x.drawing_no})){let field=f.elements.namedItem(k);if(field)field.value=v||''}});\nlet rc2Jobs=[],rc2JobSeq=0,rc2JobForm=null,rc2JobTimer=null;\nfunction rc2FilterIssues(q){let sel=$('rc2Issues');if(!sel)return;let list=issues().filter(x=>String(x).toLowerCase().includes(q.toLowerCase()));sel.replaceChildren(new Option('▼ เลือกปัญหา',''),...list.map(x=>new Option(x,x)));let selected=sel.form?.elements.issue?.value;if(list.includes(selected))sel.value=selected;}\nfunction rc2ScheduleJobs(immediate=false){\n clearTimeout(rc2JobTimer);const f=$('form'),sel=$('rc2Jobs'),q=$('rc2JobQuery'),mode=$('rc2JobMode');\n if(!f||!sel||!q||!mode)return;\n const id=++rc2JobSeq;rc2JobForm=f;rc2Jobs=[];sel.replaceChildren(new Option('▼ เลือกชื่องาน',''));\n q.placeholder=mode.value==='job'?'ค้นหาข้อความในชื่องาน':'ค้นหารหัสขึ้นต้น';\n $('rc2JobStatus').textContent='กำลังค้นหา...';\n const send=()=>{if(f!==$('form')||id!==rc2JobSeq)return;parent.postMessage({type:'SMT_RC2_JOB_SEARCH',q:q.value.trim(),mode:mode.value,id},'*');};\n if(immediate)send();else rc2JobTimer=setTimeout(send,300);\n}\nfunction rc2PickJob(v){let x=rc2Jobs[Number(v)];if(v===''||!x)return;let f=$('form');if(!f||f!==rc2JobForm)return;if(f.elements.po.value&&!confirm('เลือกงานใหม่และล้าง PO เดิมหรือไม่?')){$('rc2Jobs').value='';return;}f.elements.job.value=x.description||x.material_no;f.elements.item.value=x.material_no||'';f.elements.drawing.value=x.drawing_no||'';f.elements.po.value='';}\nwindow.addEventListener('message',ev=>{if(ev.source!==parent||ev.data?.type!=='SMT_RC2_JOB_RESULT'||ev.data.id!==rc2JobSeq||!$('rc2Jobs')||rc2JobForm!==$('form'))return;rc2Jobs=Array.isArray(ev.data.rows)?ev.data.rows:[];$('rc2Jobs').replaceChildren(new Option('▼ เลือกชื่องาน',''),...rc2Jobs.map((x,i)=>new Option([x.material_no,x.description,x.drawing_no].filter(Boolean).join(' | '),String(i))));$('rc2JobStatus').textContent=ev.data.error||(rc2Jobs.length?'พบ '+rc2Jobs.length+' รายการ'+(rc2Jobs.length===100?' (สูงสุด 100 — พิมพ์เพิ่มเพื่อจำกัดผล)':''):'ไม่พบงาน — สามารถกรอกชื่องานเองได้');});\nparent.postMessage({type:'SMT_CLAIM_READY'},'*');<\/script></html>\n ";
+/* SMT_RESET_PIN_HOTFIX3 */
+
+/* SMT_CHANGE_PASSWORD_HOTFIX3 */
+
+async function smtChangePasswordPage(){
+
+    if(profile?.role !== 'engineer'){
+        home();
+        return;
+    }
+
+    const p = page('Change Password');
+    const e = epoch;
+
+    action(p,'Back to Employee Management',
+        ()=>b3Employees());
+
+    notice(p,'Engineer only | Change your own password');
+
+    const status = el('p','Checking account...');
+    p.appendChild(status);
+
+    async function request(body){
+
+        const response = await fetch(
+            base+'/functions/v1/smt-change-password',
+            {
+                method:'POST',
+                headers:{
+                    'apikey':key,
+                    'Authorization':'Bearer '+token,
+                    'Content-Type':'application/json'
+                },
+                body:JSON.stringify(body)
+            }
+        );
+
+        const data = await response.json();
+
+        if(!response.ok || !data.success){
+            throw Object.assign(new Error(data.error || 'Request failed'), {locked_until:data.locked_until, failed_count:data.failed_count});
+        }
+
+        return data;
+    }
+
+    let account;
+
+    try{
+        account = await request({
+            action:'preflight'
+        });
+    }catch(err){
+        status.textContent = err.message;
+        return;
+    }
+
+    if(epoch !== e) return;
+
+    status.textContent =
+        account.employee_id+' | '+account.full_name;
+
+    const fields = [];
+
+    function passwordField(label,autocomplete){
+
+        const wrap = el('div');
+        wrap.style.marginBottom = '14px';
+
+        const caption = el('p',label);
+        const input = el('input');
+
+        input.type = 'password';
+        input.autocomplete = autocomplete;
+        input.placeholder = label;
+        input.style.width = '100%';
+        input.style.boxSizing = 'border-box';
+
+        wrap.appendChild(caption);
+        wrap.appendChild(input);
+
+        const show = el('button','Show');
+        show.type = 'button';
+
+        show.onclick = ()=>{
+            const hidden = input.type === 'password';
+            input.type = hidden ? 'text' : 'password';
+            show.textContent = hidden ? 'Hide' : 'Show';
+        };
+
+        wrap.appendChild(show);
+        p.appendChild(wrap);
+
+        fields.push(input);
+        return input;
+    }
+
+    const current = passwordField(
+        'Current Password','current-password'
+    );
+
+    const next = passwordField(
+        'New Password','new-password'
+    );
+
+    const confirm = passwordField(
+        'Confirm New Password','new-password'
+    );
+
+    p.appendChild(el('p',
+        'New password: minimum 12 characters, maximum 72 bytes.'
+    ));
+
+    const result = el('p','');
+    p.appendChild(result);
+
+    const submit = el('button','Change Password');
+    submit.type = 'button';
+    submit.style.background = '#498564';
+    submit.style.color = '#FFFFFF';
+    submit.style.padding = '12px';
+    submit.style.borderRadius = '8px';
+    submit.style.width = '100%';
+
+    p.appendChild(submit);
+
+    let busy = false;
+    let lockedUntil = account.locked_until;
+    function updateLock(){
+        if(epoch!==e) return;
+        const remaining = Date.parse(lockedUntil)-Date.now();
+        if(remaining>0){
+            submit.disabled=true;
+            fields.forEach(f=>f.disabled=true);
+            result.textContent='Password change locked until '+new Date(lockedUntil).toLocaleString('en-GB',{timeZone:'Asia/Bangkok'})+' (Thailand)';
+            setTimeout(updateLock,Math.min(remaining+100,1000));
+        }else if(!busy){
+            submit.disabled=false;
+            fields.forEach(f=>f.disabled=false);
+            if(lockedUntil) result.textContent='Lock expired. You may try again.';
+            lockedUntil=null;
+        }
+    }
+    updateLock();
+
+    submit.onclick = async ()=>{
+
+        if(busy || Date.parse(lockedUntil)>Date.now()) return;
+
+        if(!current.value){
+            result.textContent =
+                'Current password required';
+            return;
+        }
+
+        if(next.value.length < 12 ||
+            new TextEncoder().encode(next.value).length > 72){
+            result.textContent =
+                'Invalid new password length';
+            return;
+        }
+
+        if(next.value !== confirm.value){
+            result.textContent =
+                'Passwords do not match';
+            return;
+        }
+
+        if(current.value === next.value){
+            result.textContent =
+                'New password must be different';
+            return;
+        }
+
+        if(!window.confirm(
+            'Change password for your own account?'
+        )) return;
+
+        busy = true;
+        submit.disabled = true;
+
+        fields.forEach(f=>f.disabled=true);
+
+        result.textContent = 'Processing...';
+
+        try{
+
+            const data = await request({
+                action:'change',
+                current_password:current.value,
+                new_password:next.value,
+                confirm_password:confirm.value
+            });
+
+            fields.forEach(f=>f.value='');
+
+            result.textContent =
+                'Password changed successfully. You will be logged out.';
+
+            if(!data.audit_confirmed){
+                result.textContent +=
+                    ' Audit status requires review.';
+            }
+
+            if(!data.session_revocation_confirmed){
+                result.textContent +=
+                    ' Session revocation requires review.';
+            }
+
+            alert(result.textContent);
+            if(epoch===e) await logout(data.session_revocation_confirmed===true);
+
+        }catch(err){
+
+            fields.forEach(f=>{
+                f.value='';
+                f.disabled=false;
+            });
+
+            result.textContent =
+                'Change not confirmed: '+err.message+
+                ' | Verify before retrying.';
+
+            submit.disabled = false;
+            busy = false;
+            if(err.locked_until){lockedUntil=err.locked_until;updateLock();}
+            else if(Number.isInteger(err.failed_count)) result.textContent+=' | Failed attempts: '+err.failed_count+'/5';
+        }
+    };
+}
+
+async function smtResetPinPage(){
+
+    if(profile?.role !== 'engineer'){
+        home();
+        return;
+    }
+
+    const p = page('Reset PIN');
+    const e = epoch;
+
+    action(p,'Back to Employee Management',()=>b3Employees());
+
+    notice(p,'Engineer only | Employee PIN Management');
+
+    const search = el('input');
+    search.type = 'search';
+    search.placeholder = 'Employee ID / Name / Nickname';
+    search.style.cssText =
+        'width:100%;padding:12px;margin:10px 0;';
+
+    const results = el('section');
+    const editor = el('section');
+    const status = el('p');
+
+    p.append(search,results,editor,status);
+
+    let employees = [];
+    let selected = null;
+    let busy = false;
+
+    async function callReset(body){
+        const r = await fetch(
+            base+'/functions/v1/smt-reset-pin',
+            {
+                method:'POST',
+                headers:{
+                    apikey:key,
+                    Authorization:'Bearer '+token,
+                    'Content-Type':'application/json'
+                },
+                body:JSON.stringify(body)
+            }
+        );
+
+        const data = await r.json().catch(()=>({}));
+
+        if(!r.ok || data.success !== true){
+            throw Error(
+                data.error || ('HTTP '+r.status)
+            );
+        }
+
+        return data;
+    }
+
+    function randomPin(){
+        const a = new Uint32Array(1);
+
+        do {
+            crypto.getRandomValues(a);
+        } while(a[0] >= 4294000000);
+
+        return String(a[0]%1000000).padStart(6,'0');
+    }
+
+    function draw(){
+
+        results.replaceChildren();
+
+        const q = search.value.trim().toLowerCase();
+
+        const rows = employees.filter(r=>
+            [
+                r.employee_id,
+                r.full_name,
+                r.nickname,
+                r.department
+            ].some(v=>
+                String(v||'').toLowerCase().includes(q)
+            )
+        );
+
+        results.append(
+            el('p',rows.length+' employee(s)')
+        );
+
+        for(const r of rows){
+
+            const box = el('div');
+
+            box.style.cssText =
+                'padding:10px;border-bottom:1px solid #dce8df;';
+
+            box.append(
+                el('b',r.employee_id+' | '+r.full_name),
+                el('p',
+                    (r.nickname||'')+' | '+
+                    (r.department||'')
+                )
+            );
+
+            action(box,'Select',()=>{
+                if(!busy) selectEmployee(r);
+            });
+
+            results.append(box);
+        }
+    }
+
+    async function selectEmployee(r){
+
+        if(busy) return;
+
+        selected = r;
+        editor.replaceChildren();
+        status.textContent = '';
+
+        editor.append(
+            el('h3','Selected Employee'),
+            el('p',r.employee_id+' | '+r.full_name)
+        );
+
+        const quotaStatus=el('p','Checking monthly quota...');
+        editor.append(quotaStatus);
+        let quotaAllowed=false;
+        const pin = el('input');
+
+        pin.type = 'password';
+        pin.inputMode = 'numeric';
+        pin.maxLength = 6;
+        pin.autocomplete = 'new-password';
+        pin.placeholder = 'New 6-digit PIN';
+
+        pin.style.cssText =
+            'width:100%;padding:12px;font-size:20px;';
+
+        editor.append(pin);
+
+        action(editor,'Show / Hide PIN',()=>{
+            pin.type =
+                pin.type==='password'?'text':'password';
+        });
+
+        action(editor,'Generate PIN',()=>{
+            if(!busy && quotaAllowed) pin.value = randomPin();
+        });
+
+        const resetButton=el('button','Reset PIN');
+        editor.append(resetButton);
+        resetButton.disabled=true;
+        pin.disabled=true;
+        async function refreshQuota(){
+            quotaAllowed=false;
+            resetButton.disabled=true;
+            pin.disabled=true;
+            try{
+                const data=await callReset({action:'quota',employee_id:r.employee_id});
+                if(epoch!==e || selected!==r || !quotaStatus.isConnected) return;
+                const q=data.quota;
+                if(!q || !Number.isInteger(q.remaining)) throw Error('Invalid quota response');
+                quotaStatus.textContent='Monthly limit: '+q.monthly_limit+' | Used: '+q.used+' | Pending: '+q.pending+' | Remaining: '+q.remaining+' | Next reset: '+new Date(q.next_reset).toLocaleString('en-GB',{timeZone:'Asia/Bangkok'})+' (Thailand)';
+                quotaAllowed=q.allowed===true && q.remaining>0 && q.pending===0;
+                if(!quotaAllowed) quotaStatus.textContent+=' | Reset unavailable';
+                resetButton.disabled=!quotaAllowed;
+                pin.disabled=!quotaAllowed;
+            }catch(err){
+                if(quotaStatus.isConnected) quotaStatus.textContent='Cannot verify quota: '+err.message;
+            }
+        }
+        resetButton.onclick=async()=>{
+
+            if(busy || !selected || !quotaAllowed) return;
+
+            if(profile?.role !== 'engineer') return;
+
+            const value = pin.value;
+
+            if(!/^\d{6}$/.test(value)){
+                status.textContent =
+                    'Enter a valid 6-digit PIN';
+                return;
+            }
+
+            const target = selected;
+
+            if(!confirm(
+                'Reset PIN for '+target.employee_id+
+                ' | '+target.full_name+' ?'
+            )) return;
+
+            busy = true;
+            resetButton.disabled=true;
+            pin.disabled = true;
+            search.disabled = true;
+
+            status.textContent = 'Processing...';
+
+            try{
+
+                const data = await callReset({
+                    action:'reset',
+                    employee_id:target.employee_id,
+                    pin:value
+                });
+
+                if(e!==epoch) return;
+
+                pin.value = '';
+
+                status.textContent =
+                    'PIN reset successfully: '+
+                    data.employee_id+' | '+
+                    data.full_name+
+                    (data.audit_confirmed===false
+                        ? ' | Audit requires review'
+                        : ' | Audit recorded');
+
+                status.style.color = '#24583D';
+
+                quotaAllowed=false;
+
+            }catch(x){
+
+                if(e===epoch){
+                    status.textContent =
+                        'Reset not confirmed: '+x.message+
+                        ' | Verify before retrying.';
+                    status.style.color = '#B85D5D';
+                }
+
+            }finally{
+
+                busy = false;
+                search.disabled = false;
+                if(epoch===e && selected===r) await refreshQuota();
+
+            }
+        };
+        await refreshQuota();
+    }
+
+    search.oninput = draw;
+
+    try{
+
+        status.textContent = 'Loading employees...';
+
+        await callReset({action:'preflight'});
+
+        const data = await callReset({action:'list'});
+
+        if(e!==epoch) return;
+
+        employees = Array.isArray(data.employees)
+            ? data.employees : [];
+
+        status.textContent = '';
+
+        draw();
+
+    }catch(x){
+
+        if(e===epoch){
+            status.textContent = x.message;
+        }
+
+    }
+}
+
+async function employeeRegister(){let p=page('Employee Master'),e=epoch;try{let a=await api('/rest/v1/rpc/smt_claim_roster_v4b',{});if(e!==epoch)return;notice(p,'ทะเบียนจริง | อ่านอย่างเดียว | ยังไม่แก้ไขสิทธิ์หรือประวัติ');report(p,['Employee ID','Name','Nickname','Department','Status'],a.map(r=>[r.employee_id,r.full_name,r.nickname,r.department,r.active?'Active':'Inactive']));}catch(x){if(e===epoch)notice(p,x.message)}}
+async function claimAccess(){if(!claimRoleAllowed()){qm();return}let p=page('Internal Claim V4'),e=epoch;try{let m=await api('/rest/v1/ic_members?select=role&uid=eq.'+encodeURIComponent(uid));if(e!==epoch)return;if(m.length!==1)throw Error('บัญชีนี้ยังไม่มีสิทธิ์ Internal Claim');const f=el('iframe');f.title='Internal Claim';f.setAttribute('sandbox','allow-scripts allow-forms allow-modals allow-downloads');f.style.cssText='width:100%;height:900px;border:0;background:white';p.append(f);const handler=ev=>{if(e!==epoch||!f.isConnected){window.removeEventListener('message',handler);return}if(ev.source!==f.contentWindow)return;if(ev.data?.type==='SMT_CLAIM_HEIGHT'&&Number.isFinite(ev.data.height)){f.style.height=Math.max(400,Math.min(100000,ev.data.height))+'px'}if(ev.data?.type==='SMT_CLAIM_READY'&&token){f.contentWindow.postMessage({type:'SMT_CLAIM_SESSION',token,uid,base,key},'*')}if(ev.data?.type==='SMT_CLAIM_RPC'&&ev.data.name==='ic_apply'){const id=ev.data.id;rpc('ic_apply',ev.data.args).then(result=>f.contentWindow.postMessage({type:'SMT_CLAIM_RESULT',id,result},'*')).catch(err=>f.contentWindow.postMessage({type:'SMT_CLAIM_RESULT',id,error:err.message},'*'))}if(ev.data?.type==='SMT_RC2_JOB_SEARCH'&&typeof ev.data.q==='string'){const id=ev.data.id;rpc('smt_rc2_claim_jobs_v2',{p_query:ev.data.q.slice(0,128),p_mode:['item','job','drawing'].includes(ev.data.mode)?ev.data.mode:'item'}).then(rows=>{if(e===epoch&&f.isConnected)f.contentWindow.postMessage({type:'SMT_RC2_JOB_RESULT',id,rows},'*')}).catch(err=>{if(e===epoch&&f.isConnected)f.contentWindow.postMessage({type:'SMT_RC2_JOB_RESULT',id,error:err.message},'*')})}if(ev.data?.type==='SMT_CLAIM_EXIT'){window.removeEventListener('message',handler);qm()}};window.addEventListener('message',handler);f.srcdoc=claimDocument;if(m[0].role==='editor')scanPanel(p,'po',r=>{b3PO(r.po_line).then(po=>{if(e===epoch&&f.isConnected)f.contentWindow.postMessage({type:'SMT_CLAIM_PO',po},'*')}).catch(x=>{if(e===epoch)alert(x.message)})},f);}catch(x){if(e===epoch)notice(p,x.message)}}
+async function ngRead(){let p=page('NG & Scrap'),e=epoch;try{let m=await api('/rest/v1/ng_members?select=role,dept&uid=eq.'+encodeURIComponent(uid));let a=await all('ng_scraps','id,job_name,model,item,dwg_no,po_line,status,report_dept,cause_dept,created_by','created_at.desc,id');if(e!==epoch)return;if(!['qc','engineer'].includes(profile.role))a=a.filter(x=>x.created_by===uid);let roles=[{dept:profile.department}];if(!roles.length)notice(p,'บัญชี Engineer ใช้จัดสรรงานทดแทน ไม่สามารถแจ้ง NG ด้วยสิทธิ์ engineer เพียงอย่างเดียว');if(roles.length)action(p,'+ แจ้ง NG',()=>b3NGNew(roles));let history=false,area=el('div');action(p,'งานค้าง ('+a.filter(x=>!['closed','cancelled'].includes(x.status)).length+')',()=>{history=false;draw()});action(p,'ประวัติ ('+a.filter(x=>['closed','cancelled'].includes(x.status)).length+')',()=>{history=true;draw()});p.append(area);function draw(){area.replaceChildren();for(let r of a.filter(x=>history?['closed','cancelled'].includes(x.status):!['closed','cancelled'].includes(x.status))){let b=el('section');b.append(el('h3',r.job_name+' | '+r.status),el('p',r.po_line+' | '+r.report_dept));action(b,'รายละเอียด',()=>ngDetail(r,m));area.append(b)}}draw();if(!a.length)notice(p,'ยังไม่มีรายการ NG — QC สามารถแจ้งรายการจริงเพื่อให้ Engineer ตรวจสอบและจัดสรร');}catch(x){if(e===epoch)notice(p,x.message)}}
+function selectField(p,label,values){let l=el('label',label),s=el('select');for(let v of values){let o=el('option',v);o.value=v;s.append(o)}l.append(s);p.append(l);return s}
+function intValue(i,min=1,max=2147483647){let n=Number(i.value);if(i.value.trim()===''||!Number.isSafeInteger(n)||n<min||n>max)throw Error('จำนวนไม่ถูกต้อง');return n}
+function ngNew(roles){let p=page('แจ้ง NG & Scrap'),id=requestId();let h={};for(let [k,t] of Object.entries({job_name:'Job name',model:'Model',item:'Item',dwg_no:'Drawing',po_line:'PO line',cause_dept:'แผนกต้นเหตุ'}))h[k]=field(p,t);h.cause_dept.parentElement.remove();h.cause_dept=selectField(p,'แผนกต้นเหตุ',['ยังไม่ทราบ / รอ Engineer ตรวจสอบ','Cutting','Bending & Spot','Grinding','Welding Big Part','Welding Small Part','Robot Welding','Laser Welding','Engineer','QC','Planning','Rework']);h.report_dept=selectField(p,'แผนกแจ้ง',[profile.department]);h.report_dept.disabled=true;scanPanel(p,'po',r=>{for(const [k,v] of Object.entries({job_name:r.description,item:r.item,dwg_no:r.drawing,po_line:r.po_line})){h[k].value=v||'';h[k].readOnly=true}},p.children[1]);let parts=[];let typ=selectField(p,'ประเภท NG',['NG ทั้งตัว','NG ชิ้นส่วนในไลน์']);p.insertBefore(typ.parentElement,p.children[1]);function add(){let b=el('section'),f={};for(let [k,t] of Object.entries({part_no:'Part no.',qty:'จำนวน NG',thickness:'ความหนา',dimensions:'ขนาด',cause:'สาเหตุ'}))f[k]=field(b,t,k==='qty'?'number':'text');let photo=el('input');photo.type='file';photo.accept='image/*';photo.multiple=true;let camera=el('input');camera.type='file';camera.accept='image/*';camera.setAttribute('capture','environment');b.append(el('p','แนบรูปภาพ'),photo,el('p','ถ่ายรูป'),camera);f.files=[photo,camera];parts.push(f);p.insertBefore(b,addBtn);toggle()}let addBtn=action(p,'+ เพิ่ม Part',async()=>add());function toggle(){addBtn.hidden=typ.value==='NG ทั้งตัว';for(let f of parts)for(let k of ['part_no','thickness','dimensions'])f[k].parentElement.hidden=typ.value==='NG ทั้งตัว'}typ.onchange=toggle;add();action(p,'บันทึก NG จริง',async()=>{let header=Object.fromEntries(Object.entries(h).map(([k,v])=>[k,v.value.trim()]));if(!header.job_name||!header.po_line||!header.cause_dept)throw Error('กรอกข้อมูลหลักให้ครบ');let rows=parts.map(f=>{let r=Object.fromEntries(Object.entries(f).filter(([k])=>k!=='files').map(([k,v])=>[k,v.value.trim()]));r.qty=intValue(f.qty);r.photos=[];if(!r.cause)throw Error('ระบุสาเหตุ');if(typ.value==='NG ทั้งตัว'){r.part_no='WHOLE ITEM';r.thickness='';r.dimensions=''}else if(!r.part_no||!r.thickness||!r.dimensions)throw Error('ระบุ Part No. ความหนา และขนาด');return r});if(!confirm('บันทึก NG จริง?'))return;for(let i=0;i<parts.length;i++){for(let input of parts[i].files)for(let file of input.files){if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10000000)throw Error('รูปต้องเป็น JPG PNG WEBP ไม่เกิน 10 MB');let path=uid+'/'+id+'/'+requestId();let resp=await fetch(base+'/storage/v1/object/ng-photos/'+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':file.type},body:file});if(!resp.ok)throw Error('แนบรูปไม่สำเร็จ');rows[i].photos.push(path)}}await rpc('ng_submit_scrap',{p_id:id,p_header:header,p_parts:rows});await ngRead()})}
+async function ngDetail(r,m){let p=page('NG | '+r.job_name);action(p,'กลับ NG',ngRead);let engineer=m.some(x=>x.role==='engineer'),receiver=r.created_by===uid,active=['pending','processing'].includes(r.status);try{let parts=await api('/rest/v1/ng_scrap_parts?select=*&scrap_id=eq.'+r.id);for(let part of parts){let b=el('section');p.append(b);b.append(el('h3',part.part_no+' | '+part.qty+' PCS'),el('p',part.cause));for(let path of (part.photos||[])){try{let signed=await api('/storage/v1/object/sign/ng-photos/'+path,{expiresIn:300});let im=el('img');im.src=base+'/storage/v1'+signed.signedURL;im.style.maxWidth='100%';b.append(im)}catch(x){b.append(el('p','ไม่สามารถเปิดรูปได้'))}}let rr=await api('/rest/v1/ng_replacements?select=*&part_id=eq.'+part.id);for(let x of rr){let c=el('section');b.append(c);c.append(el('p',x.method+' | '+x.qty+' PCS | รับแล้ว '+x.received_qty+' | ชดเชย '+x.compensated_qty));if(active&&receiver){let n=field(c,'ยอดรับสะสม','number',x.received_qty);action(c,'ยืนยันรับงาน',async()=>{if(!confirm('ยืนยันยอดรับสะสม?'))return;await rpc('ng_confirm_receipt',{p_replacement_id:x.id,p_received_qty:intValue(n,x.received_qty,x.qty)});await ngRead()})}if(active&&engineer&&x.method==='line_transfer'){let n=field(c,'ยอดชดเชยสะสม','number',x.compensated_qty);action(c,'ยืนยันชดเชย',async()=>{await rpc('ng_confirm_compensation',{p_replacement_id:x.id,p_compensated_qty:intValue(n,x.compensated_qty,x.qty)});await ngRead()})}}let remain=part.qty-rr.reduce((n,x)=>n+Number(x.qty),0);if(active&&engineer&&remain>0){let method=selectField(b,'วิธีทดแทน',['recut','line_transfer']),n=field(b,'จำนวนทดแทน (เหลือ '+remain+')','number'),po=field(b,'PO ต้นทาง'),reason=field(b,'เหตุผล'),due=field(b,'กำหนดส่ง','date'),id=requestId();action(b,'จัดสรรงานทดแทน',async()=>{let qty=intValue(n,1,remain);if(method.value==='line_transfer'&&!po.value.trim())throw Error('ระบุ PO ต้นทาง');if(!confirm('จัดสรรงานจริง?'))return;await rpc('ng_allocate_replacement',{p_id:id,p_part_id:part.id,p_method:method.value,p_qty:qty,p_source_po:po.value.trim()||null,p_reason:reason.value.trim()||null,p_due_date:due.value||null});await ngRead()})}}if(receiver&&r.status==='processing')action(p,'ปิดรายการ NG',async()=>{if(!confirm('ยืนยันปิดรายการ?'))return;await rpc('ng_close_scrap',{p_scrap_id:r.id});await ngRead()});notice(p,'ยังไม่เปิด FG Stock replacement เพื่อป้องกันยอดคลาดเคลื่อน');}catch(x){notice(p,x.message)}}
+function searchMode(p,q,fields=['Item','Description','Drawing']){let m=el('select');for(let f of fields){let o=el('option',f);o.value=f;m.append(o)}q.parentElement.insertBefore(m,q);q.placeholder='ค้นหาตามประเภทที่เลือก';m.onchange=()=>q.dispatchEvent(new Event('input'));return m}function matches(v,q,mode){const a=String(v??'').trim().toLowerCase(),b=String(q??'').trim().toLowerCase();return mode==='Item'?a.startsWith(b):a.includes(b)}
+async function member(){const m=await api('/rest/v1/fg_members?select=role&user_id=eq.'+encodeURIComponent(uid));if(!Array.isArray(m)||m.length!==1)throw Error('บัญชีนี้ยังไม่มีสิทธิ์ FG STOCK');return m[0].role}async function all(name,cols,order){let rows=[];for(let offset=0;;offset+=500){let a=await api('/rest/v1/'+name+'?select='+cols+'&order='+order+'&limit=500&offset='+offset);rows.push(...a);if(a.length<500)return rows}}function table(p,headers,rows){const w=el('div',undefined,'scroll'),t=el('table'),h=el('thead'),hr=el('tr'),b=el('tbody');headers.forEach(x=>hr.append(el('th',x)));h.append(hr);for(const row of rows){let tr=el('tr');row.forEach(x=>tr.append(el('td',String(x??''))));b.append(tr)}t.append(h,b);w.append(t);p.append(w)}function report(p,headers,rows){const bar=el('div',undefined,'bar'),q=el('input'),print=el('button','Print'),csv=el('button','Export CSV'),area=el('div');q.placeholder='ค้นหา';let visible=rows;const head=el('div',undefined,'reporthead printonly');head.append(el('h2','S METAL TECH | FG STOCK REPORT'),el('p',new Date().toLocaleString('th-TH')+' | '+profile.employee_id+' '+profile.nickname));p.append(head);function render(){visible=rows.filter(r=>matches(r[headers.indexOf(mode.value)],q.value,mode.value)&&(!type||!type.value||r[headers.indexOf('Type')]===type.value)&&(!from||!from.value||r[0].slice(0,10)>=from.value)&&(!to||!to.value||r[0].slice(0,10)<=to.value));area.replaceChildren();table(area,['No.',...headers],visible.map((r,i)=>[i+1,...r]));area.append(el('p','Total: '+visible.length+' rows'+(headers.includes('PCS')?' | '+visible.reduce((n,r)=>n+Number(r[headers.indexOf('PCS')]||0),0)+' PCS':'')))}q.oninput=render;print.onclick=()=>window.print();csv.onclick=()=>{const cell=x=>'"'+(typeof x==='number'?String(x):String(x??'').replace(/^[=+\-@\t\r]/,"'$&")).replaceAll('"','""')+'"';let blob=new Blob(['\ufeff'+[headers,...visible].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'});let a=el('a');a.href=URL.createObjectURL(blob);a.download='SMT_FG_'+(headers[0]==='Date'?'History':'Current')+'_'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};bar.append(print,csv);p.append(q,bar,area);let mode=searchMode(p,q,headers.includes('Item')?['Item',...headers.filter(h=>h!=='Item')]:headers),type=null,from=null,to=null;if(headers.includes('Type')&&headers[0]==='Date'){type=el('select');for(let t of ['', 'IN','OUT','OPENING','ADJUST']){let o=el('option',t||'ทุกประเภท');o.value=t;type.append(o)}bar.append(type);from=field(bar,'จากวันที่','date');to=field(bar,'ถึงวันที่','date');for(let f of [type,from,to])f.onchange=render}let xlsx=el('button','Export XLSX');bar.append(xlsx);xlsx.onclick=()=>{if(!window.XLSX){alert('ไม่สามารถโหลดตัวส่งออก Excel');return}let w=XLSX.utils.book_new(),sh=XLSX.utils.aoa_to_sheet([headers,...visible]);sh['!cols']=headers.map((h,i)=>({wch:Math.min(80,Math.max(h.length,...visible.map(r=>String(r[i]??'').length))+2)}));XLSX.utils.book_append_sheet(w,sh,'FG Report');XLSX.writeFile(w,'SMT_FG_Report.xlsx')};render()}
+function smt6Totals(p,a){let sum=k=>a.reduce((n,r)=>n+Number(r[k]||0),0);p.append(el('h2',a.length+' Items | '+sum('stock_qty')+' PCS'));let g=grid(p);for(let [t,k,c] of [['OK','ok_qty','#398363'],['NG','ng_qty','#b85d5d'],['HOLD','hold_qty','#b58139'],['Unclassified','unknown_qty','#64748b'],['Available OK','available_qty','#398363'],['Reserved','reserved_qty','#537da7']]){let box=el('section');box.append(el('b',t),el('h2',sum(k)+' PCS'));box.style.borderLeft='4px solid '+c;action(box,'ดูรายการ',()=>b3StockFiltered(k,t));g.append(box);}if(a.some(r=>r.quality_conflict))notice(p,'พบยอดจองหรือคุณภาพขัดแย้ง ต้องตรวจสอบ');}
+async function stock(){if(!fgManager()){fg();return}let p=page('Current Stock'),e=epoch;try{let a=await rpc('smt6_fg_read');if(e!==epoch)return;smt6Totals(p,a);report(p,['Item','Description','Drawing','Physical','OK','NG','HOLD','Unclassified','Reserved','Available'],a.map(r=>[r.item_code,r.description,r.drawing_no,r.stock_qty,r.ok_qty,r.ng_qty,r.hold_qty,r.unknown_qty,r.reserved_qty,r.available_qty]));let sel=el('select');p.append(el('h3','Quality review'),sel);for(let r of a){let o=el('option',r.item_code+' | '+r.stock_qty+' PCS');o.value=r.id;sel.append(o)}let ok=field(p,'OK PCS','number'),ng=field(p,'NG PCS','number'),hold=field(p,'HOLD PCS','number'),reason=field(p,'เหตุผล / หลักฐานการตรวจ');function load(){let r=a.find(x=>x.id===sel.value);if(r){ok.value=r.ok_qty;ng.value=r.ng_qty;hold.value=r.hold_qty}}sel.onchange=load;load();action(p,'ยืนยันผลตรวจคุณภาพ',async()=>{let r=a.find(x=>x.id===sel.value),v=[ok,ng,hold].map(x=>Number(x.value));if(!r||v.some(x=>!Number.isSafeInteger(x)||x<0)||v.reduce((x,y)=>x+y,0)>Number(r.stock_qty)||!reason.value.trim())throw Error('ตรวจจำนวนและเหตุผล');if(!confirm('ยืนยันผลตรวจ '+r.item_code+'?'))return;await rpc('smt6_fg_quality_review',{p_item:r.id,p_revision:r.revision,p_ok:v[0],p_ng:v[1],p_hold:v[2],p_reason:reason.value,p_request:requestId()});await stock()});}catch(x){notice(p,x.message)}}
+async function history(){let p=page('Stock History'),e=epoch;try{await member();let a=await all('fg_transactions','id,item_id,kind,qty,reference,created_at,created_by','created_at.desc,id');let items=await all('fg_items','id,item_code','id');if(e!==epoch)return;let actors=new Map((await rpc('smt_fg_history_actors')).map(r=>[r.user_id,r.employee_id+' '+r.nickname]));if(e!==epoch)return;let map=new Map(items.map(r=>[r.id,r.item_code]));report(p,['Date','Item','Type','PCS','Reference','Recorded by'],a.map(r=>[new Date(r.created_at).toLocaleString('sv-SE',{timeZone:'Asia/Bangkok'}),map.get(r.item_id)||((r.reference||'').match(/Opening duplicate ([A-Za-z0-9-]+);/)||[])[1]||r.item_id,r.kind,Number(r.qty),r.reference,actors.get(r.created_by)||'Unknown / legacy']));let proof=b3Select(p,'เลือกธุรกรรมเพื่อดูรูปหลักฐาน',a,r=>new Date(r.created_at).toLocaleString('th-TH')+' | '+(map.get(r.item_id)||r.item_id)+' | '+r.kind+' '+r.qty);action(p,'ดูรูปหลักฐาน',async()=>{if(!proof.value)throw Error('เลือกธุรกรรม');await b3Evidence(p,proof.value)});}catch(x){if(e===epoch)notice(p,x.message)}}
+let refreshSecret=null,rememberSession=false,sessionDeadline=0,authGeneration=0,refreshBusy=false,last=Date.now();
+const sessionKey='smt.b2.session';
+function clearSavedSession(){try{localStorage.removeItem(sessionKey)}catch{}}
+function saveSession(){if(!rememberSession||!refreshSecret){clearSavedSession();return}try{localStorage.setItem(sessionKey,JSON.stringify({refresh:refreshSecret,id:profile.employee_id,until:sessionDeadline}))}catch{msg('อุปกรณ์นี้ไม่อนุญาตให้จดจำ Session')}}
+async function activateSession(a,id,gen){if(gen!==authGeneration)return false;token=a.access_token;uid=a.user.id;expiry=Date.now()+a.expires_in*1000;refreshSecret=a.refresh_token||refreshSecret;let r=await api('/rest/v1/rpc/smt_get_my_profile',{});if(gen!==authGeneration)return false;if(!Array.isArray(r)||r.length!==1||r[0].employee_id!==id||!r[0].role)throw Error('ไม่พบสิทธิ์ Active');profile=r[0];saveSession();return true}
+function enterApp(id){$('who').textContent=id+' — '+profile.nickname+' | '+profile.role;$('login').hidden=true;$('identity').hidden=false;$('app').hidden=false;msg('');last=Date.now();home();refreshNotifications()}
+async function logout(alreadyRevoked=false){authGeneration++;clearSavedSession();refreshSecret=null;rememberSession=false;sessionDeadline=0;stopScan();notificationGeneration++;$('notificationPanel').hidden=true;$('notificationPanel').replaceChildren();$('notification').textContent='แจ้งเตือน';let old=token;token=null;profile=null;uid=null;expiry=0;epoch++;$('page').replaceChildren();$('app').hidden=true;$('identity').hidden=true;$('login').hidden=false;$('pw').value='';if(old && alreadyRevoked!==true)try{await api('/auth/v1/logout',{},old)}catch{}msg('ออกจากระบบแล้ว')}
+$('logout').onclick=logout;$('back').onclick=home;
+$('login').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;msg('กำลังตรวจสอบ...');let id=$('emp').value.trim().toUpperCase();if(/^\d{1,4}$/.test(id))id=id.padStart(4,'0');let gen=++authGeneration;try{clearSavedSession();rememberSession=$('rememberSession').checked;sessionDeadline=Date.now()+7*86400000;let a=await api('/auth/v1/token?grant_type=password',{email:id==='0293'?'eng.3@smetaltech.co.th':id.toLowerCase()+'@login.smetaltech.invalid',password:$('pw').value},null);if(!await activateSession(a,id,gen))return;try{if($('rememberEmployee').checked||rememberSession)localStorage.setItem('smt.employee',id);else localStorage.removeItem('smt.employee')}catch{}$('pw').value='';enterApp(id)}catch(x){if(gen===authGeneration){await logout();msg('เข้าสู่ระบบไม่สำเร็จ: '+x.message)}}finally{$('go').disabled=false}};
+async function restoreSession(){let saved;try{saved=JSON.parse(localStorage.getItem(sessionKey)||'null')}catch{clearSavedSession();return}if(!saved)return;if(typeof saved.refresh!=='string'||typeof saved.id!=='string'||!Number.isFinite(saved.until)||saved.until<=Date.now()){clearSavedSession();return}let gen=++authGeneration;$('go').disabled=true;msg('กำลังตรวจสอบ Session...');try{rememberSession=true;refreshSecret=saved.refresh;sessionDeadline=saved.until;let a=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:refreshSecret},null);if(!await activateSession(a,saved.id,gen))return;$('emp').value=saved.id;$('rememberEmployee').checked=true;$('rememberSession').checked=true;enterApp(saved.id)}catch(x){if(gen===authGeneration){await logout();msg('Session หมดอายุหรือยืนยันสิทธิ์ไม่ได้ กรุณาเข้าสู่ระบบใหม่')}}finally{$('go').disabled=false}}
+for(let ev of ['pointerdown','keydown'])document.addEventListener(ev,()=>last=Date.now());
+setInterval(async()=>{if(!token||!profile||refreshBusy)return;if((rememberSession&&Date.now()>=sessionDeadline)||(!rememberSession&&Date.now()-last>15*60*1000)){await logout();return}if(Date.now()>=expiry-60000){if(!refreshSecret){await logout();return}let gen=authGeneration,id=profile.employee_id;refreshBusy=true;try{let a=await api('/auth/v1/token?grant_type=refresh_token',{refresh_token:refreshSecret},null);await activateSession(a,id,gen)}catch(x){if(gen===authGeneration){await logout();msg('Session หมดอายุหรือยืนยันสิทธิ์ไม่ได้')}}finally{refreshBusy=false}}},10000);
+function field(p,label,type='text',value=''){let l=el('label',label),i=el('input');i.type=type;i.value=value;l.append(i);p.append(l);return i}
+function action(p,label,fn){let b=el('button',label);p.append(b);b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){let status=p.querySelector('[data-action-error]');if(!status){status=el('p');status.dataset.actionError='1';status.setAttribute('role','alert');b.after(status)}status.textContent=e.message;status.style.color='#a13d3d'}finally{b.disabled=false}};return b}
+function rpc(n,b={}){return api('/rest/v1/rpc/'+n,b)}
+function safeUUID(){const a=crypto.getRandomValues(new Uint8Array(16));a[6]=(a[6]&15)|64;a[8]=(a[8]&63)|128;const h=Array.from(a,x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}function requestId(){return safeUUID()}
+async function fgMove(kind){let p=page('Stock '+kind);try{let role=await member();if(!['operator','admin'].includes(role))throw Error('ไม่มีสิทธิ์บันทึก');let a=await all('fg_current_stock','id,item_code,description,stock_qty','item_code');let q=field(p,'ค้นหา Item Code / Description'),s=el('select'),info=el('p');p.append(s,info);let mode=searchMode(p,q,['Item','Description']);function refresh(){let v=q.value.trim().toLowerCase();let blank=el('option','— เลือกสินค้า —');blank.value='';s.replaceChildren(blank);for(let r of a.filter(r=>matches(mode.value==='Item'?r.item_code:r.description,v,mode.value))){let o=el('option',r.item_code+' | '+r.description);o.value=r.id;s.append(o)}show()}function show(){let r=a.find(r=>r.id===s.value);info.textContent=r?'ยอดปัจจุบัน '+r.stock_qty+' PCS':s.options.length>1?'กรุณาเลือกสินค้า':'ไม่พบ Item'}q.oninput=refresh;s.onchange=show;refresh();let qty=field(p,'จำนวน PCS','number'),ref=field(p,'อ้างอิง PO / รายละเอียดเพิ่มเติม');let reason=el('select');for(let t of (kind==='IN'?['งานผลิตเกิน PO','งานสำหรับเดือนถัดไป','งานเลื่อนกำหนดส่ง','งานยกเลิก PO','อื่น ๆ']:['ส่งมอบลูกค้า','ทดแทนงานเสีย','เบิกไปผลิตต่อ','อื่น ๆ'])){let o=el('option',t);o.value=t;reason.append(o)}p.append(reason);let preview=el('section');p.append(preview);function calc(){let r=a.find(r=>r.id===s.value),n=Number(qty.value);preview.textContent=r?'Before: '+r.stock_qty+' PCS | After: '+(Number(r.stock_qty)+(kind==='OUT'?-n:n))+' PCS':'เลือกสินค้า'}qty.oninput=calc;s.addEventListener('change',calc);q.addEventListener('input',calc);calc();let newPO=null;function manual(hide){mode.hidden=hide;q.closest('label').hidden=hide;s.hidden=hide;}let id=requestId();let save=action(p,'ยืนยันบันทึก (ปิดใน RELEASE RC1)',async()=>{throw Error('RELEASE RC1: ยังไม่เปิดบันทึก Stock IN / OUT');let n=Number(qty.value),r=a.find(r=>r.id===s.value);if(newPO&&kind==='IN'){if(!Number.isSafeInteger(n)||n<=0)throw Error('จำนวนไม่ถูกต้อง');throw Error('RELEASE RC1: การเปิด FG Item ใหม่จาก PO ยังไม่เปิดใช้งาน กรุณาใช้ Item Management ตามสิทธิ์เดิม')}if(!r)throw Error('กรุณาเลือกสินค้า');if(!Number.isSafeInteger(n)||n<=0)throw Error('กรุณากรอกจำนวนเต็มมากกว่า 0');if(reason.value==='อื่น ๆ'&&!ref.value.trim())throw Error('ระบุรายละเอียด');if(kind==='OUT'&&n>Number(r.stock_qty))throw Error('Stock ไม่พอ');const tx=await rpc('fg_post_transaction',{p_item:r.id,p_kind:kind,p_qty:kind==='OUT'?-n:n,p_reference:reason.value+(ref.value.trim()?' | '+ref.value.trim():''),p_request:id});if(typeof tx!=='string')throw Error('ไม่ได้รับเลขธุรกรรม กรุณาตรวจ History ก่อนลองใหม่');const rows=await api('/rest/v1/fg_transactions?select=id,item_id,kind,qty,reference&id=eq.'+encodeURIComponent(tx));if(rows.length!==1||rows[0].item_id!==r.id||rows[0].kind!==kind||Number(rows[0].qty)!==(kind==='OUT'?-n:n))throw Error('ยืนยันธุรกรรมไม่ได้ กรุณาตรวจ History ก่อนลองใหม่');const latest=await api('/rest/v1/fg_current_stock?select=stock_qty&id=eq.'+r.id);if(latest.length!==1)throw Error('บันทึกธุรกรรมแล้ว แต่โหลด Stock ไม่ได้: '+tx);alert('บันทึกสำเร็จ | '+r.item_code+' | ยอดล่าสุด '+latest[0].stock_qty+' PCS | Ref '+tx);if(fgManager())await stock();else await history()});function guard(){let r=a.find(r=>r.id===s.value),n=Number(qty.value);save.disabled=(!r&&!newPO)||!Number.isSafeInteger(n)||n<=0||(kind==='OUT'&&n>Number(r.stock_qty));if(r&&kind==='OUT'&&n>Number(r.stock_qty))preview.textContent='Stock ไม่พอ — ไม่สามารถบันทึกได้'}for(let f of [qty,q,s])f.addEventListener(f===s?'change':'input',guard);mode.addEventListener('change',guard);guard();q.addEventListener('input',()=>{newPO=null;guard()});s.addEventListener('change',()=>{newPO=null;guard()});scanPanel(p,'fg',r=>{newPO=null;if(!r.fg_id||!a.some(x=>x.id===r.fg_id)){s.value='';if(kind==='IN'&&r.po_line&&r.item){newPO=r;ref.value=r.po_line;manual(true);info.textContent='Item ใหม่: '+r.item+' | '+r.description;preview.textContent='เปิดยอดเมื่อยืนยันจำนวนจริง';guard();return}guard();throw Error('ไม่พบ Item ใน FG Master — ยกเลิกการเลือกเดิมแล้ว');}mode.value='Item';q.value=r.item;refresh();s.value=r.fg_id; s.dispatchEvent(new Event('change'));if(r.po_line){ref.value=r.po_line;manual(true)}},q.closest('label'),()=>{newPO=null;s.value='';q.value='';qty.value='';ref.value='';manual(false);refresh();calc();guard()});notice(p,'ยังไม่รองรับยอดจอง') }catch(e){notice(p,e.message)}}
+async function itemManage(){if(!fgManager()){fg();return}let p=page('Item Management'),e=epoch;try{if(await rpc('smt_fg_manager_check')!==true)throw Error('ไม่มีสิทธิ์จัดการทะเบียน');let a=await all('fg_current_stock','id,item_code,description,drawing_no,stock_qty','item_code');if(e!==epoch)return;let q=field(p,'ค้นหา Item / Description / Drawing'),s=el('select');p.append(s);let mode=searchMode(p,q);let code=field(p,'Item Code'),desc=field(p,'Description'),dwg=field(p,'Drawing No.');function show(){let r=a.find(x=>x.id===s.value);code.value=r?.item_code||'';code.readOnly=!!r;desc.value=r?.description||'';dwg.value=r?.drawing_no||''}function refresh(){s.replaceChildren();let o=el('option','เพิ่ม Item ใหม่');o.value='';s.append(o);for(let r of a.filter(x=>x.item_code&&matches(x[({Item:'item_code',Description:'description',Drawing:'drawing_no'})[mode.value]],q.value,mode.value))){let o=el('option',r.item_code+' | '+r.description+' | '+r.stock_qty+' PCS');o.value=r.id;s.append(o)}show()}q.oninput=refresh;s.onchange=show;refresh();action(p,'บันทึกทะเบียน',async()=>{if(!code.value.trim()||!desc.value.trim())throw Error('กรอก Item และ Description');if(!confirm('ยืนยันบันทึกทะเบียนสินค้า?'))return;let id=await rpc('smt_fg_item_save',{p_id:s.value||null,p_code:code.value.trim(),p_description:desc.value.trim(),p_dwg:dwg.value.trim()});let r=await api('/rest/v1/fg_current_stock?select=id,item_code,description,drawing_no&id=eq.'+encodeURIComponent(id));if(r.length!==1||r[0].description!==desc.value.trim()||(r[0].drawing_no||'')!==dwg.value.trim())throw Error('ตรวจสอบผลบันทึกไม่ได้');alert('บันทึกทะเบียนสำเร็จ');await itemManage()});let reason=field(p,'เหตุผลยกเลิก / เปิดใช้งาน');action(p,'ยกเลิกการใช้งาน Item ที่เลือก',async()=>{let r=a.find(x=>x.id===s.value);if(!r||Number(r.stock_qty)!==0)throw Error('เลือก Item ที่ยอดเป็น 0');if(!reason.value.trim())throw Error('ระบุเหตุผล');if(!confirm('ยกเลิก '+r.item_code+' ?'))return;await rpc('smt_fg_item_status',{p_id:r.id,p_archived:true,p_reason:reason.value.trim()});await itemManage()});let archived= (await all('fg_items','id,item_code,description,archived','item_code')).filter(r=>r.archived&&r.item_code);let ar=el('select');let empty=el('option','เลือกรายการที่ยกเลิก');empty.value='';ar.append(empty);for(let r of archived){let o=el('option',r.item_code+' | '+r.description);o.value=r.id;ar.append(o)}p.append(ar);action(p,'เปิดใช้งานอีกครั้ง',async()=>{if(!ar.value||!reason.value.trim())throw Error('เลือกรายการและระบุเหตุผล');if(!confirm('เปิดใช้งานอีกครั้ง?'))return;await rpc('smt_fg_item_status',{p_id:ar.value,p_archived:false,p_reason:reason.value.trim()});await itemManage()});action(p,'คำขอลงทะเบียนจาก QC',b3Requests);notice(p,'ไม่เปลี่ยน Item Code เดิม ไม่ปรับยอด Stock และไม่ลบสินค้า');let quality=await rpc('smt6_fg_read');report(p,['Item','Description','Drawing','PCS','OK','NG','HOLD','Reserved','Available'],quality.map(r=>[r.item_code,r.description,r.drawing_no,r.stock_qty,r.ok_qty,r.ng_qty,r.hold_qty,r.reserved_qty,r.available_qty]))}catch(x){if(e===epoch)notice(p,x.message)}}
+async function countPilot(){let p=page('Stock Count');try{await member();let a=await all('fg_current_stock','id,item_code,description,stock_qty','item_code');let s=el('select');for(let r of a){let o=el('option',r.item_code+' | '+r.description+' | '+r.stock_qty+' PCS');o.value=r.id;s.append(o)}p.append(s);let cq=field(p,'ค้นหา Item Code');p.insertBefore(cq,s);cq.oninput=()=>{s.replaceChildren();for(const r of a.filter(r=>matches(r.item_code,cq.value,'Item'))){let o=el('option',r.item_code+' | '+r.description+' | '+r.stock_qty+' PCS');o.value=r.id;s.append(o)}};scanPanel(p,'fg',r=>{if(!a.some(x=>x.id===r.fg_id))throw Error('ไม่พบ Item ใน FG Master');cq.value=r.item;cq.oninput();s.value=r.fg_id},cq.closest('label'));let d=field(p,'วันที่','date',new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Bangkok'})),n=field(p,'ยอดนับจริง','number');let id=requestId();action(p,'ส่ง Engineer ตรวจสอบ',async()=>{let r=a.find(x=>x.id===s.value),v=Number(n.value);if(!r||n.value===''||!Number.isSafeInteger(v)||v<0||!d.value)throw Error('ข้อมูลไม่ครบ');await rpc('smt_v5_count_submit',{p_id:id,p_item:r.id,p_expected:Number(r.stock_qty),p_actual:v,p_date:d.value});await countPilot()});for(let r of await rpc('smt_v5_count_list')){let b=el('section');p.append(b);b.append(el('p',(a.find(x=>x.id===r.item_id)?.item_code||r.item_id)+' | '+r.expected+' → '+r.actual+' | '+r.status));if(profile.role==='engineer'&&r.status==='pending')action(b,'อนุมัติปรับยอด',async()=>{if(confirm('ปรับยอดจริง?')){await rpc('smt_v5_count_approve',{p_id:r.id});await countPilot()}})}}catch(e){notice(p,e.message)}}
+function issueTop(p,rows){let sums=new Map();for(let r of rows){let k=r.issue||'ไม่ระบุ';sums.set(k,(sums.get(k)||0)+Number(r.total??1))}let sorted=[...sums].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])),total=sorted.reduce((n,r)=>n+r[1],0),cum=0;p.append(el('h3','TOP 5 — Pareto'));for(let [name,n] of sorted.slice(0,5)){cum+=n;let b=el('section');b.append(el('b',name),el('p',n+' Cases | สัดส่วน '+(100*n/total).toFixed(2)+'% | สะสม '+(100*cum/total).toFixed(2)+'%'));let track=el('div'),fill=el('div');track.style.cssText='background:#e5f0e8;height:12px;border-radius:6px';fill.style.cssText='height:12px;background:#498564;border-radius:6px;width:'+(100*n/total)+'%';track.append(fill);b.append(track);p.append(b)}if(!total)p.append(el('p','ไม่มีข้อมูล'))}
+async function qualityDash(){let p=page('Quality Dashboard'),e=epoch;try{let a=await rpc('smt6_quality_daily');if(e!==epoch)return;let sel=selectField(p,'กระบวนการ',['ทั้งหมด',...new Set(a.map(r=>r.department||'ไม่ระบุ'))]),period=selectField(p,'ช่วงเวลา',['ทั้งหมด','สัปดาห์นี้','เดือนนี้','ปีนี้']),metric=selectField(p,'ตัวชี้วัด',['Cases','NG PCS']),area=el('div');p.append(area);function draw(){area.replaceChildren();let now=new Date(Date.now()+7*3600000),today=now.toISOString().slice(0,10),d=new Date(today+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-((d.getUTCDay()+2)%7));let first=d.toISOString().slice(0,10);d.setUTCDate(d.getUTCDate()+7);let end=d.toISOString().slice(0,10);let rows=a.filter(r=>(sel.value==='ทั้งหมด'||(r.department||'ไม่ระบุ')===sel.value)&&(period.value==='ทั้งหมด'||(period.value==='สัปดาห์นี้'?r.claim_date>=first&&r.claim_date<end:period.value==='เดือนนี้'?(r.claim_date||'').startsWith(today.slice(0,7)):(r.claim_date||'').startsWith(today.slice(0,4)))));let cases=rows.reduce((n,r)=>n+Number(r.total),0),pcs=rows.reduce((n,r)=>n+Number(r.pcs),0);let g=grid(area);for(let [label,val] of [['Cases',cases],['NG PCS',pcs]]){let b=el('section');b.append(el('small',label),el('h2',String(val)));g.append(b)}let sums=new Map();for(let r of rows){let k=r.issue||'ไม่ระบุ';sums.set(k,(sums.get(k)||0)+Number(metric.value==='Cases'?r.total:r.pcs))}let sorted=[...sums].sort((a,b)=>b[1]-a[1]),total=sorted.reduce((n,r)=>n+r[1],0),cum=0;area.append(el('h3','TOP 5 — '+metric.value),el('p','ตัวหาร: '+total+' '+metric.value+' (ทุกปัญหาในตัวกรอง)'));for(let [label,v] of sorted.slice(0,5)){cum+=v;let b=el('section');b.append(el('b',label),el('p',v+' '+metric.value+' | สัดส่วน '+(total?100*v/total:0).toFixed(2)+'% | สะสม '+(total?100*cum/total:0).toFixed(2)+'%'));let track=el('div'),fill=el('div');track.style.cssText='height:12px;background:#e5f0e8;border-radius:8px';fill.style.cssText='height:12px;background:#498564;border-radius:8px;width:'+(total?100*v/total:0)+'%';track.append(fill);b.append(track);area.append(b)}let trend=new Map();for(let r of rows){let k=(r.claim_date||'ไม่ระบุ').slice(0,7);let v=trend.get(k)||[0,0];v[0]+=Number(r.total);v[1]+=Number(r.pcs);trend.set(k,v)}area.append(el('h3','Trend รายเดือน'));report(area,['Month','Cases','NG PCS'],[...trend].sort().map(([k,v])=>[k,...v]));report(area,['Date','Department','Issue','Cases','NG PCS'],rows.map(r=>[r.claim_date,r.department,r.issue,r.total,r.pcs]))}sel.onchange=period.onchange=metric.onchange=draw;draw();notice(p,'เฉพาะ Internal Claim; NG PCS อาจนับชิ้นเดิมซ้ำหากมีหลายปัญหา; ยังไม่รวม CCR หรือ NG Scrap')}catch(e){notice(p,e.message)}}
+async function teamSummary(){let p=page('Team Summary'),e=epoch;try{let rows=(await rpc('smt6_b3_claim_rows')).filter(r=>r.team_visible);if(e!==epoch)return;let dept=selectField(p,'แผนก',['ทั้งหมด',...new Set(profile.leader_scopes||[])]),period=selectField(p,'ช่วงเวลา',['สัปดาห์นี้','เดือนนี้','ทั้งหมด']),area=el('div');p.append(area);action(p,'พิมพ์รายงาน',()=>window.print());function draw(){area.replaceChildren();let now=new Date(Date.now()+7*3600000),start=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));start.setUTCDate(start.getUTCDate()-((start.getUTCDay()+2)%7));let first=start.toISOString().slice(0,10);start.setUTCDate(start.getUTCDate()+7);let end=start.toISOString().slice(0,10),month=now.toISOString().slice(0,7);let a=rows.filter(r=>(dept.value==='ทั้งหมด'||r.department===dept.value)&&(period.value==='ทั้งหมด'||(period.value==='เดือนนี้'?(r.claim_date||'').startsWith(month):r.claim_date>=first&&r.claim_date<end)));let ack=a.filter(r=>r.acknowledged).length,pcs=a.reduce((n,r)=>n+(Number(r.qty)||0),0);let g=grid(area);for(let [t,v] of [['Cases',a.length],['NG PCS',pcs],['รับทราบ',ack],['ค้าง',a.length-ack],['รับทราบ %',a.length?(100*ack/a.length).toFixed(1)+'%':'—']]){let b=el('section');b.append(el('small',t),el('h2',String(v)));g.append(b)}issueTop(area,a);report(area,['Date','Department','Owner','Job','Issue','NG PCS','Acknowledgement'],a.map(r=>[r.claim_date,r.department,r.owner_name,r.job,r.issue,r.qty,r.acknowledged?'รับทราบแล้ว':'รอรับทราบ']));for(let r of a){let d=el('details');d.append(el('summary',r.job+' | '+r.issue),el('p',r.improve||'ยังไม่ระบุการปรับปรุง'));for(let src of r.pics||[]){if(typeof src==='string'&&/^data:image\/(jpeg|png|webp);base64,/.test(src)){let im=el('img');im.src=src;im.loading='lazy';im.style.maxWidth='100%';d.append(im)}}area.append(d)}}dept.onchange=period.onchange=draw;draw();action(p,'รายการเกินกำหนด',b3Alerts);notice(p,'PCS เป็นจำนวนตาม Claim อาจนับซ้ำเมื่อชิ้นเดียวมีหลายปัญหา; หัวหน้าไม่รับทราบแทนพนักงานรายบุคคล')}catch(x){if(e===epoch)notice(p,x.message)}}
+function fgPlanRows(a,fresh){
+ const sorted=[...a].sort((x,y)=>String(x.item_code).localeCompare(String(y.item_code))||String(x.delivery_date||'9999').localeCompare(String(y.delivery_date||'9999'))||String(x.production_order_no).localeCompare(String(y.production_order_no)));
+ const left=new Map(),seen=new Set(),rows=[];
+ for(const r of sorted){
+  if(!left.has(r.item_id))left.set(r.item_id,Math.max(0,Number(r.available_qty)||0));
+  const key=r.item_id+'|'+r.production_order_no;if(seen.has(key))continue;seen.add(key);
+  const demand=Math.max(0,Math.floor(Number(r.remain_qty)||0)),reserved=Math.max(0,Number(r.po_reserved)||0);
+  const n=fresh&&r.eligible&&r.drawing_match?Math.min(left.get(r.item_id),Math.max(0,demand-reserved)):0; const why=!fresh?'PO Sync เกิน 45 นาที':!r.drawing_match?'Drawing ไม่ตรง/ไม่ครบ':!r.eligible?(r.manual_review?'กระบวนการปลายทาง — ตรวจสอบเอง':'Process/วันส่งไม่เข้าเงื่อนไข'):n>0?'พร้อมเสนอจัดสรร':reserved>0?'ยืนยันจัดสรรแล้ว '+reserved+' PCS | ต้องผลิตเพิ่ม '+Math.max(0,demand-reserved):'Stock พร้อมใช้ไม่พอ';
+  left.set(r.item_id,left.get(r.item_id)-n);
+  rows.push({...r,proposal:n,confirmed:reserved,fg:reserved+n,need:Math.max(0,demand-reserved-n),why});
+ }return rows;
+}
+async function poPilot(){if(!fgManager()){fg();return}let p=page('PO & Stock Monitoring'),e=epoch;try{
+ let status=await rpc('smt6_fg_po_status'),a=await rpc('smt6_fg_po_candidates');if(e!==epoch)return;
+ notice(p,'PO Sync ล่าสุด: '+(status.synced_at?new Date(status.synced_at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'}):'ไม่พบข้อมูล')+' | '+(status.fresh?'ข้อมูลปัจจุบัน':'ข้อมูลเก่าเกิน 45 นาที — ระงับข้อเสนอใหม่'));action(p,'รีเฟรชข้อมูล PO',poPilot);if(!status.fresh)notice(p,'ให้ตรวจ Windows Task SMT PO Auto Sync บนเครื่องที่รัน Auto Sync แล้วรีเฟรชอีกครั้ง ไม่แก้ไขไฟล์ Y');
+ notice(p,'FG = ยอดยืนยันจริง + ข้อเสนอใหม่ | ต้องยืนยันก่อนบันทึกการจอง | ตรวจเสร็จ/ขั้นตอนปลายทางไม่จัดสรรอัตโนมัติ | ไม่ตัด Physical Stock');
+ let rows=fgPlanRows(a,status.fresh),groups=new Map();
+ for(const r of rows){if(!groups.has(r.item_id))groups.set(r.item_id,[]);groups.get(r.item_id).push(r)}
+ const q=field(p,'ค้นหา Item / ชื่อ / Drawing / PO'),area=el('div');p.append(area);
+ const headers=['Item','Description','Drawing','Physical FG (first row)','Available OK (first row)','PO','Delivery','Process','Remain','Confirmed','Proposed','FG (preview)','Need','Drawing match','Reason'];
+ function exportRows(){return rows.filter(r=>groups.get(r.item_id).some(x=>[x.item_code,x.description,x.drawing_no,x.production_order_no].some(v=>String(v||'').toLowerCase().includes(q.value.toLowerCase())))).map((r,i,all)=>{const first=i===0||all[i-1].item_id!==r.item_id;return [r.item_code,r.description,r.drawing_no,first?r.stock_qty:'',first?r.available_qty:'',r.production_order_no,r.delivery_date,r.process_label,r.remain_qty,r.confirmed,r.proposal,r.fg,r.need,r.drawing_match?'Match':'Review',r.why]})}
+ function draw(){area.replaceChildren();for(const group of groups.values()){
+ if(!group.some(r=>[r.item_code,r.description,r.drawing_no,r.production_order_no].some(v=>String(v||'').toLowerCase().includes(q.value.toLowerCase()))))continue;
+ let r=group[0],box=el('section');box.append(el('h3',r.item_code),el('b',r.description||'—'),el('p','Drawing: '+(r.drawing_no||'—')),el('p','Physical FG: '+r.stock_qty+' | Available OK: '+r.available_qty+' | Proposed: '+group.reduce((n,x)=>n+x.proposal,0)));
+ table(box,['PO','Delivery','Process','Remain','Confirmed','Proposed','FG (preview)','Need','Drawing','เหตุผล'],group.map(x=>[x.production_order_no,x.delivery_date,x.process_label,x.remain_qty,x.confirmed,x.proposal,x.fg,x.need,x.drawing_match?'Match':'Review',x.why]));
+ const proposed=group.filter(x=>x.proposal>0).map(x=>({po:x.production_order_no,qty:x.proposal}));
+ if(status.fresh&&proposed.length)action(box,'ยืนยัน FG ของ Item นี้',async()=>{if(!confirm('บันทึกยอดจองจริง '+proposed.reduce((n,x)=>n+x.qty,0)+' PCS สำหรับ '+r.item_code+'?'))return;let a=await rpc('smt6_b2_confirm',{p_item:r.item_id,p_expected:proposed});alert('ยืนยัน '+a.confirmed_qty+' PCS');await poPilot()});
+ for(const x of group.filter(x=>x.confirmed>0))action(box,'ยกเลิกจอง '+x.production_order_no+' ('+x.confirmed+' PCS)',async()=>{let reason=prompt('เหตุผลที่ยกเลิกยอดจองทั้งหมดของ PO นี้');if(!reason||!reason.trim())return;if(!confirm('ยืนยันยกเลิกยอดจอง '+x.confirmed+' PCS?'))return;await rpc('smt6_b2_release',{p_item:x.item_id,p_po:x.production_order_no,p_reason:reason,p_expected:x.confirmed});await poPilot()});
+ area.append(box);
+ }}
+ q.oninput=draw;let bar=el('div',undefined,'bar');p.insertBefore(bar,area);action(bar,'Print',()=>window.print());action(bar,'Export XLSX',()=>{if(!window.XLSX)throw Error('Excel library unavailable');let w=XLSX.utils.book_new(),sh=XLSX.utils.aoa_to_sheet([headers,...exportRows()]);XLSX.utils.book_append_sheet(w,sh,'FG Preview');XLSX.writeFile(w,'SMT_FG_Allocation_PREVIEW.xlsx')});draw();
+ }catch(x){if(e===epoch)notice(p,x.message)}}
+
+let notificationGeneration=0;
+async function refreshNotifications(){
+ if(!profile||!token)return;const gen=++notificationGeneration, user=uid, role=profile.role, tasks=[], errors=[];
+ async function load(label,fn){try{await fn()}catch(e){errors.push(label+': '+e.message)}}
+ await Promise.all([
+ load('FG request result',async()=>{try{const rows=await rpc('smt6_b3_item_requests');const n=rows.filter(r=>r.requester===uid&&r.status!=='pending'&&r.resolved_at&&Date.now()-new Date(r.resolved_at).getTime()<24*3600000).length;if(n)tasks.push(['03 | ผลคำขอลงทะเบียน Item',n,()=>{sectionParent=fg;b3Requests()}])}catch(e){/* accounts without FG access have no request alerts */}}),
+ load('Claim escalation',async()=>{const rows=await rpc('smt6_b3_claim_alerts');if(rows.length)tasks.push(['06 | Claim เกินกำหนด',rows.length,()=>{sectionParent=qm;b3Alerts()}])}),
+ load('Claim',async()=>{const rows=await rpc('smt6_b3_claim_rows');const n=rows.filter(r=>r.can_ack&&!r.acknowledged).length;if(n)tasks.push(['06 | Claim รอรับทราบ',n,()=>{sectionParent=qm;myClaim()}])}),
+ ...(['qc','engineer','planning'].includes(role)?[load('Stock Count',async()=>{await member();const rows=await rpc('smt_v5_count_list');const n=rows.filter(r=>r.status==='pending').length;if(role==='engineer'&&n)tasks.push(['03 | ผลตรวจนับรออนุมัติ',n,()=>{sectionParent=fg;countPilot()}])})]:[]),
+ ...(['engineer','planning','qc'].includes(role)?[load('FG assigned',async()=>{const rows=await rpc('smt6_b3_ready_list');const n=rows.filter(r=>Number(r.reserved)>Number(r.ready)||r.quality_conflict||!r.valid_po).length;if(n)tasks.push(['03 | FG รอใบผลิต / ตรวจสอบ',n,()=>{sectionParent=fg;b3Ready()}])}),load('FG item requests',async()=>{const rows=await rpc('smt6_b3_item_requests');const n=rows.filter(r=>r.status==='pending').length;if(n)tasks.push(['03 | คำขอลงทะเบียน Item',n,()=>{sectionParent=fg;b3Requests()}])})]:[]),
+ ...(role==='engineer'?[load('NG',async()=>{const rows=await all('ng_scraps','id,status','id');const n=rows.filter(r=>r.status==='pending').length;if(n)tasks.push(['06 | NG รอดำเนินการ',n,()=>{sectionParent=qm;ngRead()}])})]:[])
+ ]);
+ if(gen!==notificationGeneration||uid!==user||!profile)return;
+ const panel=$('notificationPanel'),button=$('notification');panel.replaceChildren(el('h3','งานที่รอดำเนินการ'));
+ button.textContent='แจ้งเตือน ('+tasks.reduce((n,t)=>n+t[1],0)+')'+(errors.length?' *':'');
+ for(const [label,n,go] of tasks){const b=el('button',label+' ('+n+')');b.onclick=()=>{panel.hidden=true;button.setAttribute('aria-expanded','false');go()};panel.append(b)}
+ if(!tasks.length)panel.append(el('p',errors.length?'โหลดข้อมูลไม่ครบ':'ไม่มีงานค้างจากแหล่งข้อมูลที่เชื่อมแล้ว'));
+ for(const error of errors)panel.append(el('small',error));
+ panel.append(el('p','แจ้งเตือนภายใน SMT เมื่อเปิดระบบ; ยังไม่ใช่ Push Notification'));
+}
+$('notification').onclick=()=>{const p=$('notificationPanel');p.hidden=!p.hidden;$('notification').setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)refreshNotifications()};
+setInterval(async()=>{if(!profile||!token)return;try{const rows=await rpc('smt_get_my_profile');if(!Array.isArray(rows)||rows.length!==1||!rows[0].role){await logout();msg('สิทธิ์ถูกระงับ กรุณาติดต่อ Engineer');return}}catch(e){/* do not clear active session on transient network failure */}if(profile&&token)refreshNotifications()},60000);
+
+let scanStop=null;
+function stopScan(){if(scanStop){scanStop();scanStop=null}}
+async function rc2LoadScanner(){if(window.ZXing)return;await new Promise((ok,no)=>{let t=document.createElement('script');t.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';t.onload=()=>window.ZXing?ok():no(Error('โหลด Scanner ไม่สำเร็จ'));t.onerror=()=>no(Error('โหลด Scanner ไม่สำเร็จ — กรุณาใช้การพิมพ์รหัส'));document.head.append(t)})}
+async function rc2DecodePhoto(f){let url=URL.createObjectURL(f);try{let im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error('เปิดรูปบาร์โค้ดไม่ได้'));im.src=url});let cv=document.createElement('canvas'),scale=Math.min(1,2000/Math.max(im.naturalWidth,im.naturalHeight));cv.width=Math.max(1,Math.round(im.naturalWidth*scale));cv.height=Math.max(1,Math.round(im.naturalHeight*scale));let ctx=cv.getContext('2d');ctx.drawImage(im,0,0,cv.width,cv.height);if(window.BarcodeDetector){try{let r=await new BarcodeDetector().detect(cv);if(r.length)return r[0].rawValue}catch(_){}}await rc2LoadScanner();let rgba=ctx.getImageData(0,0,cv.width,cv.height).data,gray=new Uint8ClampedArray(cv.width*cv.height);for(let i=0;i<gray.length;i++)gray[i]=(rgba[i*4]+2*rgba[i*4+1]+rgba[i*4+2])/4;let reader=new ZXing.MultiFormatReader();try{return reader.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(gray,cv.width,cv.height)))).getText()}catch(_){throw Error('ไม่พบบาร์โค้ดในรูป — ถ่ายให้ชัดหรือพิมพ์รหัส')}}finally{URL.revokeObjectURL(url)}}
+function scanPanel(p,scope,apply,before=null,onClear=null){
+ const panel=el('section');panel.append(el('h3','Barcode Scanner'));p.insertBefore(panel,before);
+ const code=field(panel,'สแกนหรือพิมพ์รหัส');code.autocomplete='off';code.autocapitalize='off';code.spellcheck=false;
+ const type=selectField(panel,'ประเภท',scope==='fg'?['auto','po','stock']:['po']);
+ const status=el('p'),result=el('div'),video=el('video');video.playsInline=true;video.muted=true;video.hidden=true;video.style.cssText='position:fixed;inset:0;width:100%;height:100dvh;object-fit:cover;background:black;z-index:1000';
+ const guide=el('div');guide.hidden=true;guide.style.cssText='position:fixed;left:8%;top:40%;width:84%;height:20%;border:3px solid #86e4aa;box-sizing:border-box;z-index:1001;pointer-events:none;box-shadow:0 0 0 100vmax #0005';guide.innerHTML='<div style="position:absolute;top:50%;width:100%;border-top:2px solid #ef6262"></div>';panel.append(guide);let close=el('button','ปิดกล้อง');close.hidden=true;close.style.cssText='position:fixed;top:20px;right:15px;z-index:1001';panel.append(close);close.onclick=()=>stop();let seq=0,stream=null,run=0;const stamp=epoch;
+ function stop(){run++;if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.hidden=true;close.hidden=true;guide.hidden=true;}
+ function clear(){seq++;result.replaceChildren();status.textContent='';if(onClear)onClear();}
+ async function lookup(){stop();clear();const ticket=seq,raw=code.value.trim();if(!raw)return;status.textContent='กำลังค้นหา';try{const rows=await rpc('smt_v58_scan',{p_code:raw,p_scope:scope,p_type:type.value});if(ticket!==seq||stamp!==epoch)return;if(rows.length!==1)throw Error(rows.length?'พบหลายรายการ — กรุณาเลือกประเภทหรือค้นหาด้วยตนเอง':'ไม่พบรหัสใน Master');const r=rows[0];apply(r);status.textContent='พบข้อมูล — ยังไม่ได้บันทึก';result.append(el('p',r.item+' | '+r.description),el('p','Drawing: '+(r.drawing||'—')+' | PO: '+(r.po_line||'—')),el('p','Stock: '+(r.stock_qty??'—')+' PCS'));if(r.photo_path){try{const x=await api('/storage/v1/object/sign/smt-part-images/'+r.photo_path.split('/').map(encodeURIComponent).join('/'),{expiresIn:120});if(ticket!==seq||stamp!==epoch)return;const img=el('img');img.alt='รูปชิ้นงาน '+r.item;img.style.cssText='width:100%;max-height:260px;object-fit:contain';img.src=base+'/storage/v1'+x.signedURL;img.onerror=()=>img.replaceWith(el('p','โหลดรูปไม่ได้'));result.append(img)}catch(e){if(ticket===seq&&stamp===epoch)result.append(el('p','โหลดรูปไม่ได้'))}}else result.append(el('p','ยังไม่มีรูปชิ้นงาน'));}catch(e){if(ticket===seq&&stamp===epoch)status.textContent=e.message}}
+ action(panel,'ตรวจสอบรหัส',lookup);action(panel,'เปิดกล้อง',async()=>{stopScan();clear();scanStop=stop;const ticket=run;try{if(!navigator.mediaDevices?.getUserMedia)throw Error('เบราว์เซอร์ไม่รองรับกล้องสด — เปิดลิงก์ใน Chrome/Safari หรือใช้รูปบาร์โค้ดด้านล่าง');let detector=null;if(window.BarcodeDetector){try{detector=new BarcodeDetector()}catch(_){}}if(!window.ZXing){try{await rc2LoadScanner()}catch(x){if(!detector)throw x}}const reader=window.ZXing?new ZXing.MultiFormatReader():null,canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(x){if(!['OverconstrainedError','NotFoundError','ConstraintNotSatisfiedError'].includes(x.name))throw x;st=await navigator.mediaDevices.getUserMedia({video:true,audio:false})}if(ticket!==run||stamp!==epoch){st.getTracks().forEach(t=>t.stop());return}stream=st;video.srcObject=st;video.hidden=false;close.hidden=false;guide.hidden=false;await video.play();const track=st.getVideoTracks()[0];if(track.getCapabilities?.().focusMode?.includes('continuous')){try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(_){}}status.textContent='กำลังสแกน';while(ticket===run&&stamp===epoch){if(video.videoWidth&&video.videoHeight){const w=video.videoWidth,h=video.videoHeight,scale=Math.max(video.clientWidth/w,video.clientHeight/h),cw=Math.min(w,video.clientWidth*.84/scale),ch=Math.min(h,video.clientHeight*.20/scale);canvas.width=Math.max(1,Math.round(cw));canvas.height=Math.max(1,Math.round(ch));ctx.drawImage(video,(w-cw)/2,(h-ch)/2,cw,ch,0,0,canvas.width,canvas.height);const rgba=ctx.getImageData(0,0,canvas.width,canvas.height).data,gray=new Uint8ClampedArray(canvas.width*canvas.height);for(let i=0;i<gray.length;i++)gray[i]=(rgba[i*4]+2*rgba[i*4+1]+rgba[i*4+2])/4;try{if(detector){try{const found=await detector.detect(canvas);if(ticket!==run||stamp!==epoch)return;if(found.length){code.value=found[0].rawValue;await lookup();return}}catch(_){}}if(!reader){await new Promise(r=>setTimeout(r,100));continue}const r=reader.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.RGBLuminanceSource(gray,canvas.width,canvas.height))));code.value=r.getText();await lookup();return}catch(e){if(!(e instanceof ZXing.NotFoundException||e instanceof ZXing.ChecksumException||e instanceof ZXing.FormatException))throw e}}await new Promise(r=>setTimeout(r,100))}}catch(e){stop();status.textContent='เปิดกล้องไม่ได้: '+e.message+' | ตรวจสิทธิ์ Camera หรือใช้รูปบาร์โค้ด'}});action(panel,'ปิดกล้อง',async()=>stop());let photo=el('input');photo.type='file';photo.accept='image/*';photo.setAttribute('capture','environment');let photoLabel=el('label','ถ่าย/เลือกรูปบาร์โค้ด (สำรอง)');photoLabel.append(photo);panel.append(photoLabel);let gallery=el('input');gallery.type='file';gallery.accept='image/*';let galleryLabel=el('label','เลือกรูปบาร์โค้ดจากคลังภาพ');galleryLabel.append(gallery);panel.append(galleryLabel);for(let input of [photo,gallery])input.onchange=async()=>{if(!input.files.length)return;stop();clear();let ticket=seq,scanRun=run;try{let decoded=await rc2DecodePhoto(input.files[0]);if(ticket!==seq||scanRun!==run||stamp!==epoch)return;code.value=decoded;await lookup()}catch(x){if(ticket===seq&&scanRun===run&&stamp===epoch)status.textContent=x.message}finally{input.value=''}};panel.append(video,status,result);code.oninput=clear;type.onchange=clear;code.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();lookup()}};
+}
+try{const saved=localStorage.getItem('smt.employee');if(saved){$('emp').value=saved;$('rememberEmployee').checked=true}}catch{}
+window.addEventListener('pagehide',stopScan);
+
+// RELEASE RC2 HOTFIX 3 additive screens. Backend remains authority for every transaction.
+function b3PhotoInputs(p,required=true){
+ let section=el('section'),f=el('input'),c=el('input'),pre=el('div');
+ f.type=c.type='file';f.accept=c.accept='image/*';f.multiple=true;c.setAttribute('capture','environment');
+ section.append(el('h3','รูปหลักฐาน'+(required?' (บังคับ)':'')),el('p','แนบรูป'),f,el('p','ถ่ายภาพ'),c,pre);p.append(section);
+ let urls=[];function update(){for(const x of urls)URL.revokeObjectURL(x);urls=[];pre.replaceChildren();for(const file of [...f.files,...c.files]){let im=el('img');let src=URL.createObjectURL(file);urls.push(src);im.src=src;im.style.cssText='width:110px;height:90px;object-fit:contain;margin:4px';pre.append(im)}}f.onchange=c.onchange=update;
+ return ()=>[...f.files,...c.files];
+}
+async function rc2NormalizePhoto(f){
+ if(!f.size||f.size>30000000)throw Error('ไฟล์รูปว่างหรือใหญ่เกิน 30 MB');
+ if(['image/jpeg','image/png','image/webp'].includes(f.type)&&f.size<=10000000)return f;
+ let url=URL.createObjectURL(f);
+ try{let im=new Image();await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(Error('อ่านรูปไม่ได้: '+f.name+' — กรุณาถ่ายใหม่แบบ JPEG (iPhone: Camera > Formats > Most Compatible)'));im.src=url});let scale=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.naturalWidth*scale));cv.height=Math.max(1,Math.round(im.naturalHeight*scale));let ctx=cv.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0,cv.width,cv.height);return await new Promise((ok,no)=>cv.toBlob(b=>b?ok(b):no(Error('แปลงรูปไม่สำเร็จ')),'image/jpeg',.85));}finally{URL.revokeObjectURL(url)}
+}
+async function b3Upload(files,bucket,id,required=true){
+ if((required&&!files.length)||files.length>8)throw Error('แนบรูป 1–8 รูป');
+ files=await Promise.all(files.map(rc2NormalizePhoto));
+ for(let f of files)if(!['image/jpeg','image/png','image/webp'].includes(f.type)||f.size>10000000||!f.size)throw Error('รูปต้องเป็น JPG PNG WEBP ไม่เกิน 10 MB');
+ let paths=[];for(let f of files){let path=uid+'/'+id+'/'+requestId();let r=await fetch(base+'/storage/v1/object/'+bucket+'/'+path,{method:'POST',headers:{apikey:key,Authorization:'Bearer '+token,'Content-Type':f.type},body:f});if(!r.ok){let err=await r.json().catch(()=>({}));throw Error('แนบรูปไม่สำเร็จ: '+[r.status,err.message||err.error||''].filter(Boolean).join(' | '))}paths.push(path)}return paths;
+}
+function b3Select(p,label,rows,format,value='id'){
+ let l=el('label',label),s=el('select');let b=el('option','— เลือก —');b.value='';s.append(b);for(let r of rows){let o=el('option',format(r));o.value=r[value];s.append(o)}l.append(s);p.append(l);return s;
+}
+function b3Num(f,min=0,max=20000){
+ let v=Number(f.value);if(!f.value.trim()||!Number.isFinite(v)||v<=min||v>max)throw Error('กรอกค่าตัวเลขมากกว่า '+min+' ไม่เกิน '+max);return v;
+}
+async function b3PO(code){
+ let rows=await rpc('smt6_b3_po_resolve',{p_code:code});if(rows.length!==1)throw Error(rows.length?'PO ซ้ำ / ไม่ชัดเจน':'ไม่พบ PO ที่ยัง Active ในข้อมูล Sync');return rows[0];
+}
+async function b3Move(kind){
+ let p=page('Stock '+kind),e=epoch;
+ try{
+  let role=await member();if(!['operator','admin'].includes(role))throw Error('ไม่มีสิทธิ์บันทึก FG');
+  if(kind==='IN'&&!['qc','engineer'].includes(profile.role))throw Error('QC / Engineer ต้องยืนยันสินค้าผ่าน QC ก่อนรับเข้า');
+  let rows=await rpc('smt6_fg_read');if(e!==epoch)return;
+  let manual=el('section');p.append(manual);let q=field(manual,'ค้นหา Item / ชื่อ / Drawing'),s=b3Select(manual,'สินค้า',rows,r=>r.item_code+' | '+r.description+' | '+r.stock_qty+' PCS');
+  let selected=null,po=null,info=el('section');p.append(info);
+  let qty=field(p,'จำนวนจริง (PCS)','number'),reason=selectField(p,'เหตุผล',kind==='IN'?['งานผลิตเกิน PO','งานสำหรับเดือนถัดไป','งานเลื่อนกำหนดส่ง','งานยกเลิก PO','อื่น ๆ']:['ส่งมอบลูกค้า','ทดแทนงานเสีย','เบิกไปผลิตต่อ','อื่น ๆ']);
+  let note=field(p,'รายละเอียดเพิ่มเติม (ไม่ต้องกรอก PO ซ้ำ)');
+  let getFiles=b3PhotoInputs(p),id=requestId(),cached=null,saving=false,pending=null;
+  let save=action(p,'ยืนยัน Stock '+kind,async()=>{
+   if(saving)return;
+   let draft=null,files=null;
+   if(!pending){
+    if(!selected&&!po)throw Error('เลือกหรือสแกนสินค้า');
+    let n=intValue(qty);if(reason.value==='อื่น ๆ'&&!note.value.trim())throw Error('ระบุรายละเอียด');
+    if(kind==='OUT'&&!selected)throw Error('ไม่พบ FG');
+    if(kind==='OUT'&&!po&&n>Number(selected.available_qty))throw Error('Available OK ไม่พอ');
+    if(!confirm('ยืนยันรายการจริง '+kind+' '+n+' PCS | '+(selected?.item_code||po.material_no)+'?'))return;
+    draft={p_item:selected?.id||null,p_po:po?.production_order_no||null,p_kind:kind,p_qty:n,p_reason:reason.value,p_note:note.value.trim(),p_request:id,p_revision:selected?.revision||null};
+    files=getFiles();
+   }
+   saving=true;stopScan();scanVersion++;
+   let controls=[...p.querySelectorAll('input,select,textarea,button')].filter(x=>x!==save&&!x.disabled);
+   controls.forEach(x=>x.disabled=true);
+   try{
+    if(!pending){
+     try{cached=await b3Upload(files,'smt6-fg-evidence',id)}catch(err){throw Error('ขั้นตอนรูปหลักฐาน: '+err.message)}
+     if(e!==epoch)return;
+     pending={...draft,p_photos:cached};
+    }
+    let result;
+    try{result=await rpc('smt6_b3_move',pending)}catch(err){save.textContent='ลองส่งรายการเดิมอีกครั้ง';throw Error('ขั้นตอนบันทึก Stock: '+err.message+' | Request: '+id+' | หากยังไม่สำเร็จ ตรวจ Stock History ก่อนเริ่มรายการใหม่')}
+    if(!result?.transaction_id){save.textContent='ลองส่งรายการเดิมอีกครั้ง';throw Error('ไม่ได้รับเลขธุรกรรม — ตรวจ Stock History ก่อนเริ่มรายการใหม่ | Request: '+id)}
+    alert('บันทึกสำเร็จ | Ref '+result.transaction_id+' | Stock '+(result.stock_qty??'ตรวจสอบ History'));
+    if(e===epoch)await b3Move(kind);
+   }finally{saving=false;if(!pending)controls.forEach(x=>x.disabled=false)}
+  });
+  function show(){info.replaceChildren();let r=selected;let n=Number(qty.value)||0;
+   info.append(el('h3',r?.item_code||po?.material_no||'กรุณาเลือกสินค้า'),el('b',r?.description||po?.description||''),el('p','Drawing: '+(r?.drawing_no||po?.drawing_no||'—')));
+   if(po)info.append(el('p','PO: '+po.production_order_no+' | Delivery: '+po.delivery_date+' | Remain: '+po.remain_qty+' PCS'));
+   if(!r&&po)info.append(el('p','Item ใหม่ — ลงทะเบียนพร้อมรับเข้าหลังยืนยันจำนวนจริง'));
+   if(r){info.append(el('p','Physical '+r.stock_qty+' | OK '+r.ok_qty+' | Available '+r.available_qty+' | Reserved '+r.reserved_qty),el('p','Before '+r.stock_qty+' | After '+(Number(r.stock_qty)+(kind==='IN'?n:-n))+' PCS'));if(r.quality_conflict)notice(info,'พบความขัดแย้งคุณภาพ/ยอดจอง');}
+   save.disabled=(!r&&!po)||!Number.isSafeInteger(n)||n<=0||(kind==='OUT'&&(!r||(!po&&n>Number(r.available_qty))));
+  }
+  function clear(){po=null;selected=null;manual.hidden=false;s.value='';qty.value='';show()}
+  q.oninput=()=>{po=null;selected=null;s.replaceChildren();let b=el('option','— เลือก —');b.value='';s.append(b);for(let r of rows.filter(x=>[x.item_code,x.description,x.drawing_no].some(v=>String(v||'').toLowerCase().includes(q.value.toLowerCase())))){let o=el('option',r.item_code+' | '+r.description);o.value=r.id;s.append(o)}show()};
+  s.onchange=()=>{po=null;selected=rows.find(x=>x.id===s.value)||null;show()};qty.oninput=show;
+  // Resolve canonical PO through the B3 RPC after the existing fast camera scan.
+  scanPanel(p,'fg',r=>{
+   if(r.po_line){let current=epoch;let expected=r.po_line;let ticket=++scanVersion;
+    b3PO(expected).then(x=>{if(current!==epoch||ticket!==scanVersion)return;po=x;selected=rows.find(y=>y.item_code===x.material_no)||null;
+      if(selected&&String(selected.drawing_no||'').trim()!==String(x.drawing_no||'').trim()){clear();alert('Drawing ไม่ตรงกับ FG Master');return}
+      if(kind==='OUT'&&!selected){clear();alert('ไม่พบ Item ใน FG Stock');return}
+      manual.hidden=true;show()
+    }).catch(err=>{if(current===epoch&&ticket===scanVersion){clear();alert(err.message)}})
+   }else{po=null;selected=rows.find(y=>y.id===r.fg_id)||null;manual.hidden=false;s.value=selected?.id||'';show()}
+  },manual,()=>{scanVersion++;clear()});
+  let scanVersion=0;show();
+  if(kind==='IN')action(p,'ไม่พบ PO / ส่งคำขอ Engineer',async()=>{let code=prompt('รหัส PO / Barcode ที่ไม่พบ');if(!code)return;let why=prompt('รายละเอียดคำขอ');if(!why)return;await rpc('smt6_b3_item_request',{p_id:requestId(),p_code:code,p_reason:why});alert('ส่งคำขอแล้ว — ยังไม่ได้รับ Stock')});
+  notice(p,'OUT ที่มี PO ต้องสแกนและยืนยันย้ายเข้าโซน PO ก่อน; ไม่ตัด FG ที่จองไว้ด้วยรายการทั่วไป');
+ }catch(x){if(e===epoch)notice(p,x.message)}
+}
+async function b3Overview(p,e){
+ try{let [ready,rework,age]=await Promise.all([rpc('smt6_b3_ready_list'),rpc('smt6_b3_rework_list'),rpc('smt6_b3_aging')]);if(e!==epoch)return;let g=grid(p);
+ let vals=[['Ready to Ship',ready.filter(x=>x.valid_po&&!x.quality_conflict).reduce((n,r)=>n+Number(r.ready),0),b3Ready],['Rework (อยู่ใน HOLD)',rework.filter(x=>x.status==='rework').reduce((n,r)=>n+Number(r.qty),0),b3Rework],['Scrap สะสม (ไม่นับใน Stock)',rework.filter(x=>x.status==='scrapped').reduce((n,r)=>n+Number(r.qty),0),b3Rework]];
+ for(let [name,v,fn] of vals)tile(g,name,v+' PCS','▣',fn);
+ let buckets=b3AgeBuckets(age);let b=el('section');b.append(el('h3','Stock Aging — FIFO estimate'));table(b,['ช่วงเวลา','PCS'],Object.entries(buckets));action(b,'ดูรายละเอียด Stock Aging',b3Aging);p.append(b);
+ }catch(x){if(e===epoch)notice(p,'ข้อมูลส่วนเสริม: '+x.message)}
+}
+function b3AgeBuckets(a){let b={'0–30 วัน':0,'31–60 วัน':0,'61–90 วัน':0,'มากกว่า 90 วัน':0,'ไม่ทราบวันที่รับเข้า':0};for(let x of a){let key=x.days===null||x.days===undefined||Number(x.days)<0?'ไม่ทราบวันที่รับเข้า':x.days<=30?'0–30 วัน':x.days<=60?'31–60 วัน':x.days<=90?'61–90 วัน':'มากกว่า 90 วัน';b[key]+=Number(x.qty)}return b}
+async function b3Aging(){let p=page('Stock Aging'),e=epoch;try{let a=await rpc('smt6_b3_aging');if(e!==epoch)return;table(p,['ช่วงเวลา','PCS'],Object.entries(b3AgeBuckets(a)));report(p,['Item','Description','Drawing','Received date','Days','PCS'],a.map(x=>[x.item_code,x.description,x.drawing_no,x.received_date||'Unknown',x.days??'—',x.qty]));notice(p,'FIFO estimate จากธุรกรรม: ยอด Opening/ADJUST ที่ไม่ทราบวันรับจริงแยก Unknown; ไม่ใช่การระบุ Lot จริง')}catch(x){notice(p,x.message)}}
+async function b3Ready(){
+ let p=page('Ready to Ship — PO Assigned Zone'),e=epoch;
+ try{let rows=await rpc('smt6_b3_ready_list');if(e!==epoch)return;
+ let role=await member(),can=['operator','admin'].includes(role)&&['qc','engineer'].includes(profile.role);
+ notice(p,'Engineer / Planning ยืนยันยอดจอง → Engineer พิมพ์ใบผลิตจากระบบเดิม → QC สแกนและนำใบผลิตไปติดกับ FG ที่ย้ายเข้าโซน PO → ยืนยันจำนวนจริงใน SMT; ไม่เขียนกลับ POonline');
+ if(can){
+ let selected=null,info=el('section');p.append(info);let n=field(p,'จำนวนที่ย้ายจริง (PCS)','number'),why=field(p,'รายละเอียด / เหตุผล'),version=0;
+ function show(){info.replaceChildren(el('p',selected?selected.item_code+' | '+selected.description+' | '+selected.po+' | Reserved '+selected.reserved+' | Ready '+selected.ready:'สแกนใบผลิตเพื่อเลือก PO'));}
+ scanPanel(p,'po',r=>{let t=++version;b3PO(r.po_line).then(x=>{if(t!==version||e!==epoch)return;let found=rows.filter(z=>z.po===x.production_order_no&&z.item_code===x.material_no);selected=found.length===1?found[0]:null;show();if(!selected)alert('PO นี้ยังไม่มียอดจอง FG')}).catch(x=>{if(t===version&&e===epoch){selected=null;show();alert(x.message)}})},info,()=>{version++;selected=null;n.value='';show()});show();let returnSelect=b3Select(p,'กรณีคืนโซน FG เมื่อ PO ถูกยกเลิก — เลือกรายการเพื่อคืนเท่านั้น',rows.filter(r=>Number(r.ready)>0&&!r.valid_po),r=>r.po+' | '+r.item_code+' | '+r.ready+' PCS','po');returnSelect.onchange=()=>{version++;selected=rows.find(r=>r.po===returnSelect.value&&!r.valid_po)||null;show()};
+ action(p,'ยืนยันตรวจเสร็จ / ย้ายเข้าโซน PO',async()=>{if(!selected)throw Error('สแกนใบผลิตก่อน');let qty=intValue(n,1,Number(selected.reserved)-Number(selected.ready));if(!confirm('ยืนยันว่าติดใบผลิตและย้ายสินค้า '+qty+' PCS จริง?'))return;await rpc('smt6_b3_assign',{p_item:selected.item_id,p_po:selected.po,p_delta:qty,p_reason:why.value.trim()||'QC scan and PO zone'});await b3Ready()});
+ action(p,'คืนสินค้าออกจากโซน PO',async()=>{if(!selected||!why.value.trim())throw Error('สแกน PO และระบุเหตุผล');let qty=intValue(n,1,Number(selected.ready));if(!confirm('ยืนยันย้ายสินค้ากลับโซน FG '+qty+' PCS?'))return;await rpc('smt6_b3_assign',{p_item:selected.item_id,p_po:selected.po,p_delta:-qty,p_reason:why.value.trim()});await b3Ready()});
+ }
+ report(p,['Item','Description','Drawing','PO','Delivery','Reserved','Ready PCS','Pending QC','Status'],rows.map(r=>[r.item_code,r.description,r.drawing_no,r.po,r.delivery,r.reserved,r.ready,Number(r.reserved)-Number(r.ready),r.quality_conflict?'Quality conflict':!r.valid_po?'PO changed — review':Number(r.ready)>0?'ตรวจเสร็จเฉพาะ '+r.ready+' PCS':'รอใบผลิต / QC']));
+ }catch(x){if(e===epoch)notice(p,x.message)}
+}
+async function b3Rework(){
+ let p=page('FG Rework & Scrap'),e=epoch;
+ try{let [stock,rows]=await Promise.all([rpc('smt6_fg_read'),rpc('smt6_b3_rework_list')]);if(e!==epoch)return;
+ let role=await member(),can=['operator','admin'].includes(role)&&['qc','engineer'].includes(profile.role);
+ if(can){let box=el('section');p.append(box);box.append(el('h3','แจ้ง NG เพื่อแก้ไข / พิจารณาทิ้ง'));
+ let s=b3Select(box,'Item',stock.filter(r=>Number(r.ok_qty)>0),r=>r.item_code+' | '+r.description+' | OK '+r.ok_qty),n=field(box,'จำนวนเสีย','number'),why=field(box,'สาเหตุ / แผนกแก้ไข');
+ action(box,'ส่ง Rework / HOLD',async()=>{let r=stock.find(x=>x.id===s.value);if(!r||!why.value.trim())throw Error('เลือกสินค้าและระบุเหตุผล');let qty=intValue(n,1,Number(r.ok_qty));if(!confirm('ระงับ '+qty+' PCS เพื่อแก้ไขหรือพิจารณาทิ้ง?'))return;await rpc('smt6_b3_rework_start',{p_id:requestId(),p_item:r.id,p_qty:qty,p_reason:why.value,p_revision:r.revision});await b3Rework()});
+ for(let r of rows.filter(x=>x.status==='rework')){let b=el('section');p.append(b);b.append(el('h3',r.item_code+' | '+r.qty+' PCS'),el('p',r.reason));let note=field(b,'ผลตรวจ / เหตุผลทิ้ง');action(b,'QC ตรวจซ้ำผ่าน — คืน OK',async()=>{if(!note.value.trim())throw Error('ระบุผลตรวจ');if(!confirm('ยืนยันตรวจซ้ำผ่าน '+r.qty+' PCS?'))return;await rpc('smt6_b3_rework_finish',{p_id:r.id,p_result:'passed',p_reason:note.value,p_request:requestId(),p_photos:[]});await b3Rework()});
+ if(profile.role==='engineer'){let files=b3PhotoInputs(b);action(b,'Engineer อนุมัติทิ้งจริง',async()=>{if(!note.value.trim())throw Error('ระบุเหตุผล');if(!confirm('ตัด Physical Stock '+r.qty+' PCS จริงหรือไม่?'))return;let id=requestId(),photos=await b3Upload(files(),'smt6-fg-evidence',id);await rpc('smt6_b3_rework_finish',{p_id:r.id,p_result:'scrapped',p_reason:note.value,p_request:id,p_photos:photos});await b3Rework()})}
+ }}
+ report(p,['Item','Description','Drawing','PCS','Status','Cause','Date','Closed','Result'],rows.map(r=>[r.item_code,r.description,r.drawing_no,r.qty,r.status,r.reason,r.created_at,r.closed_at,r.result_reason]));notice(p,'Rework อยู่ใน HOLD ไม่บวกยอดซ้ำ; Scrap ออกจาก Physical ด้วย OUT และเก็บประวัติ FG Scrap; หากกระทบยอดจองให้ Engineer / Planning ตรวจสอบ ไม่เปลี่ยนยอดจองเงียบ ๆ');
+ }catch(x){notice(p,x.message)}
+}
+async function b3Requests(){
+ let p=page('FG Item Requests'),e=epoch;
+ try{let rows=await rpc('smt6_b3_item_requests');if(e!==epoch)return;
+ report(p,['Date','PO / Barcode','Status','Reason','Resolution'],rows.map(r=>[r.created_at,r.po_ref,r.status,r.reason,r.resolution]));
+ if(fgManager()){action(p,'เปิด Item Management',itemManage);let items=await rpc('smt6_fg_read');for(let r of rows.filter(x=>x.status==='pending')){let b=el('section');p.append(b);b.append(el('h3',r.po_ref),el('p',r.reason));let s=b3Select(b,'ทะเบียนที่ตรวจสอบแล้ว',items,x=>x.item_code+' | '+x.description),why=field(b,'ผลตรวจสอบ');action(b,'ยืนยันลงทะเบียนเรียบร้อย',async()=>{if(!s.value||!why.value.trim())throw Error('ระบุทะเบียนและผลตรวจ');await rpc('smt6_b3_item_resolve',{p_id:r.id,p_item:s.value,p_reason:why.value,p_accept:true});await b3Requests()});action(b,'ปฏิเสธคำขอ',async()=>{if(!why.value.trim())throw Error('ระบุเหตุผล');await rpc('smt6_b3_item_resolve',{p_id:r.id,p_item:null,p_reason:why.value,p_accept:false});await b3Requests()})}}
+ }catch(x){notice(p,x.message)}
+}
+async function b3Materials(){
+ let p=page('Material Master'),e=epoch;try{let rows=await all('smt6_b3_material','*','material_type,thickness,id');if(e!==epoch)return;
+ report(p,['Material Code','Material Type','Thickness (mm)','Density (g/cm3)','Sheet W','Sheet L','Status'],rows.map(r=>[r.material_code,r.material_type,r.thickness,r.density,r.sheet_width,r.sheet_length,r.active?'Active':'Review']));
+ if(profile.role!=='engineer')return;let b=el('section');p.append(b);let s=b3Select(b,'เลือกแม่แบบ / แก้ไขวัสดุ (เว้นว่างสำหรับเพิ่มใหม่)',rows,r=>r.material_code+' | '+r.material_type+' | '+r.thickness+' mm'),c=field(b,'Material Code'),t=field(b,'Material Type'),th=field(b,'Thickness (mm)','number'),d=field(b,'Density (g/cm³)','number'),w=field(b,'Sheet Width (mm)','number'),l=field(b,'Sheet Length (mm)','number'),active=selectField(b,'สถานะ',['Review','Active']);
+ for(let v of [th,d,w,l])v.step='any';
+ s.onchange=()=>{let r=rows.find(x=>x.id===s.value);c.value=r?.material_code||'';t.value=r?.material_type||'';th.value=r?.thickness||'';d.value=r?.density||'';w.value=r?.sheet_width||'';l.value=r?.sheet_length||'';active.value=r?.active?'Active':'Review'};
+ action(b,'บันทึกวัสดุ',async()=>{if(!c.value.trim()||!t.value.trim())throw Error('ระบุรหัสและชนิดวัสดุจริง');if(c.value.includes('-REVIEW'))throw Error('เปลี่ยนรหัสแม่แบบเป็นรหัสวัตถุดิบจริงก่อน');if(!confirm('ยืนยันข้อมูลจากมาตรฐานวัตถุดิบจริง?'))return;await rpc('smt6_b3_material_save',{p_id:s.value||null,p_code:c.value,p_type:t.value,p_t:b3Num(th,0,100),p_density:b3Num(d,0,30),p_w:b3Num(w),p_l:b3Num(l),p_active:active.value==='Active'});await b3Materials()});
+ notice(p,'แม่แบบความหนา 11 รายการยังไม่ Active เพราะไม่ได้ยืนยัน Density และขนาดแผ่นจริง; ประวัติ NG จะเก็บค่าที่ใช้คำนวณไว้ ณ เวลาบันทึก');
+ }catch(x){notice(p,x.message)}
+}
+async function b3NGNew(){
+ let p=page('แจ้ง NG & Scrap'),e=epoch;try{
+ let mats=(await all('smt6_b3_material','*','material_type,thickness,id')).filter(x=>x.active);if(e!==epoch)return;
+ let typ=selectField(p,'ประเภท NG',['NG ทั้งตัว','NG ชิ้นส่วนในไลน์']),h={};
+ for(let [k,t] of Object.entries({job_name:'Job / Item Name',model:'Model (ถ้ามี)',item:'Item Code',dwg_no:'Drawing',po_line:'PO line'}))h[k]=field(p,t);
+ h.cause_dept=selectField(p,'แผนกต้นเหตุ',['ยังไม่ทราบ / รอ Engineer ตรวจสอบ','Cutting','Bending & Spot','Grinding','Welding Big Part','Welding Small Part','Robot Welding','Laser Welding','Engineer','QC','Planning','Rework']);h.report_dept=field(p,'แผนกแจ้ง','text',profile.department);h.report_dept.readOnly=true;
+ scanPanel(p,'po',r=>{for(const [k,v] of Object.entries({job_name:r.description,item:r.item,dwg_no:r.drawing,po_line:r.po_line})){h[k].value=v||'';h[k].readOnly=true}},h.job_name.closest('label'),()=>{for(let k of ['job_name','item','dwg_no','po_line']){h[k].value='';h[k].readOnly=false}});
+ let area=el('div');p.append(area);let parts=[];
+ function add(){let b=el('section');area.append(b);let part=field(b,'Part No.'),qty=field(b,'จำนวน NG (PCS)','number'),cause=field(b,'สาเหตุ'),mat=b3Select(b,'ชนิดเหล็ก / ความหนา / ขนาดแผ่น',mats,r=>r.material_type+' | '+r.material_code+' | '+r.thickness+' mm | '+r.sheet_width+' × '+r.sheet_length),w=field(b,'กว้างก่อนขึ้นรูป (mm)','number'),l=field(b,'ยาวก่อนขึ้นรูป (mm)','number'),result=el('p');w.step=l.step='any';b.append(result);
+ let files=b3PhotoInputs(b,false),entry={b,part,qty,cause,mat,w,l,files,result};parts.push(entry);
+ function calc(){let m=mats.find(x=>x.id===mat.value),n=Number(qty.value),a=Number(w.value),c=Number(l.value);result.textContent=m&&n>0&&a>0&&c>0?'Loss ≈ '+(a*c*m.thickness*n*m.density/1000000).toFixed(3)+' kg | '+(a*c*n/(m.sheet_width*m.sheet_length)).toFixed(4)+' แผ่น':'เลือกวัสดุและระบุขนาดจริง'}for(let f of [qty,mat,w,l])f.addEventListener(f===mat?'change':'input',calc);
+ action(b,'ลบ Part นี้',async()=>{if(parts.length===1)throw Error('ต้องมีอย่างน้อย 1 รายการ');parts=parts.filter(x=>x!==entry);b.remove()});toggle();
+ }
+ let addBtn=action(p,'+ เพิ่ม Part',async()=>add());
+ function toggle(){let whole=typ.value==='NG ทั้งตัว';addBtn.hidden=whole;
+ if(whole&&parts.length>1){for(let r of parts.slice(1))r.b.remove();parts=parts.slice(0,1)}
+ for(let r of parts){for(let x of [r.part,r.mat,r.w,r.l])x.closest('label').hidden=whole;r.result.hidden=whole}
+ }
+ typ.onchange=()=>{if(typ.value==='NG ทั้งตัว'&&parts.length>1&&!confirm('NG ตัวใช้เพียง 1 รายการ ต้องการลบ Part ที่เพิ่มไว้หรือไม่?')){typ.value='NG ชิ้นส่วนในไลน์';return}toggle()};
+ add();if(!mats.length)notice(p,'ยังไม่มีวัสดุ Active — NG ตัวใช้งานได้ ส่วน NG ชิ้นต้องให้ Engineer ยืนยัน Material Master ก่อน');
+ let id=requestId(),cached=null,frozen=null;
+ action(p,'บันทึก NG จริง',async()=>{let header=Object.fromEntries(Object.entries(h).map(([k,v])=>[k,v.value.trim()]));let whole=typ.value==='NG ทั้งตัว';header.ng_type=whole?'whole':'component';if(!header.job_name||!header.po_line||!header.item||!header.dwg_no||!header.cause_dept)throw Error('กรอก PO, Item, ชื่อสินค้า, Drawing และแผนกต้นเหตุให้ครบ');
+ let rr=parts.map(r=>{let x={part_no:whole?'WHOLE ITEM':r.part.value.trim(),qty:intValue(r.qty),cause:r.cause.value.trim(),photos:[],thickness:'',dimensions:''};if(!x.cause||!x.part_no)throw Error('ระบุ Part และสาเหตุ');if(!whole){let m=mats.find(v=>v.id===r.mat.value);if(!m)throw Error('เลือกวัสดุที่ Active');x.width=b3Num(r.w);x.length=b3Num(r.l);x.thickness=String(m.thickness);x.dimensions=x.width+' × '+x.length+' mm';x.material_id=m.id}return x});
+ if(!confirm('บันทึก NG จริง?'))return;
+ if(frozen&&frozen!==JSON.stringify({header,rr}))throw Error('มีการแก้ข้อมูลหลังส่งครั้งก่อน — เปิดประวัติตรวจสอบก่อนสร้างรายการใหม่');if(!cached){let next=[];for(let r of parts)next.push(await b3Upload(r.files(),'ng-photos',id,false));cached=next;frozen=JSON.stringify({header,rr})}
+ for(let i=0;i<rr.length;i++)rr[i].photos=cached[i]||[];
+ await rpc('smt6_b3_ng_submit',{p_id:id,p_header:header,p_parts:rr});await ngRead()});
+ }catch(x){notice(p,x.message)}
+}
+async function b3NGHistory(mode){
+ let p=page(mode==='monthly'?'Monthly Material Loss':mode==='whole'?'NG History — ตัว':'NG History — ชิ้น'),e=epoch;try{
+ let [scraps,parts,loss]=await Promise.all([all('ng_scraps','*','created_at.desc,id'),all('ng_scrap_parts','*','id'),all('smt6_b3_ng_loss','*','scrap_id,line_no')]);if(e!==epoch)return;
+ if(!['engineer','qc','planning'].includes(profile.role)){scraps=scraps.filter(x=>x.created_by===uid)}
+ let sm=new Map(scraps.map(r=>[r.id,r]));parts=parts.filter(x=>sm.has(x.scrap_id));loss=loss.filter(x=>sm.has(x.scrap_id));let fgScrap=[];if(mode==='whole'&&['qc','engineer'].includes(profile.role)){try{fgScrap=(await rpc('smt6_b3_rework_list')).filter(x=>x.status==='scrapped')}catch(e){notice(p,'บัญชีนี้ไม่มีสิทธิ์ดู FG Scrap')}}
+ let m=field(p,'เดือนที่ต้องการ (เว้นว่าง = ทั้งหมด)','month',new Date(Date.now()+7*3600000).toISOString().slice(0,7)),area=el('div');p.append(area);
+ let day=r=>new Date(r.created_at).toLocaleString('sv-SE',{timeZone:'Asia/Bangkok'}).slice(0,10);
+ function draw(){area.replaceChildren();let include=id=>sm.has(id)&&(!m.value||day(sm.get(id)).startsWith(m.value));
+ if(mode==='monthly'){let totals=new Map();for(let r of loss.filter(x=>include(x.scrap_id)&&sm.get(x.scrap_id).status!=='cancelled')){let k=[r.material_code,r.material_type,r.thickness,r.density,r.sheet_width,r.sheet_length].join('|');if(!totals.has(k))totals.set(k,{r,pcs:0,kg:0,sheets:0});let a=totals.get(k);a.pcs+=Number(r.qty);a.kg+=Number(r.kg);a.sheets+=Number(r.sheets)}report(area,['Material Code','Material','Thickness','Density','Sheet W','Sheet L','NG PCS','Loss kg','Equivalent sheets'],[...totals.values()].map(({r,pcs,kg,sheets})=>[r.material_code,r.material_type,r.thickness,r.density,r.sheet_width,r.sheet_length,pcs,Number(kg.toFixed(3)),Number(sheets.toFixed(4))]));notice(area,'เฉพาะ NG ชิ้นที่มีค่าคำนวณครบและไม่ถูกยกเลิก; แยกวัสดุ/ความหนา/ขนาดแผ่น; ไม่ปัดขึ้นรายรายการ; ยังไม่ส่ง Planning อัตโนมัติ');return}
+ let rs=parts.filter(x=>include(x.scrap_id)&&(mode==='whole'?x.part_no==='WHOLE ITEM':!!String(x.part_no||'').trim()&&x.part_no!=='WHOLE ITEM'));
+ report(area,['Date','PO','Item','Description','Drawing','Part','PCS','Cause','Department','Status'],rs.map(r=>{let x=sm.get(r.scrap_id);return [day(x),x.po_line,x.item,x.job_name,x.dwg_no,r.part_no,r.qty,r.cause,x.report_dept,x.status]}));
+ if(mode==='component'){area.append(el('h3','ข้อมูลคำนวณเหล็ก NG ชิ้น'));report(area,['Date','PO','Item','Part','Material','Thickness','W','L','PCS','Loss kg','Equivalent sheets'],loss.filter(r=>include(r.scrap_id)).map(r=>{let x=sm.get(r.scrap_id);return [day(x),x.po_line,x.item,r.part_no,r.material_code,r.thickness,r.width,r.length,r.qty,Number(Number(r.kg).toFixed(3)),Number(Number(r.sheets).toFixed(4))]}));notice(area,'ประวัติเก่าที่ไม่มีข้อมูล Material ยังเก็บไว้ แต่ไม่คำนวณย้อนหลังจากข้อมูลที่ไม่ครบ')}
+ if(mode==='whole'&&['engineer','qc'].includes(profile.role)){area.append(el('h3','FG Scrap — งานทั้งตัวที่อนุมัติทิ้ง'));report(area,['Date','Item','Description','Drawing','PCS','Cause','Result'],fgScrap.filter(r=>!m.value||new Date(r.closed_at).toLocaleString('sv-SE',{timeZone:'Asia/Bangkok'}).slice(0,7)===m.value).map(r=>[r.closed_at,r.item_code,r.description,r.drawing_no,r.qty,r.reason,r.result_reason]));action(area,'ดูประวัติ FG Rework & Scrap',b3Rework)}let unknown=parts.filter(x=>include(x.scrap_id)&&!String(x.part_no||'').trim());if(unknown.length){area.append(el('h3','ประวัติเดิม — ไม่ทราบประเภท'));report(area,['Date','PO','Item','PCS','Cause'],unknown.map(r=>{let x=sm.get(r.scrap_id);return [day(x),x.po_line,x.item,r.qty,r.cause]}));}
+ }
+ m.onchange=draw;draw();
+ }catch(x){notice(p,x.message)}
+}
+async function b3Alerts(){let p=page('Claim — เกินกำหนด'),e=epoch;try{let rows=await rpc('smt6_b3_claim_alerts');if(e!==epoch)return;report(p,['Date','Department','Owner','Job','Issue','NG PCS','Working hours','Level','Time basis'],rows.map(r=>[r.claim_date,r.department,r.owner_name,r.job,r.issue,r.qty,r.work_hours,r.level+' h',r.estimated?'ประมาณจากวันที่เดิม':'เวลาบันทึกจริง']));notice(p,'นับจันทร์–เสาร์ 24 ชั่วโมงต่อวัน ไม่รวมวันอาทิตย์; Claim เดิมที่ไม่มีเวลาบันทึกเริ่มนับจากสิ้นวันเพื่อไม่แจ้งก่อนกำหนด; ยังไม่รองรับ Push เมื่อปิดเว็บ')}catch(x){notice(p,x.message)}}
+function b3NormalizeID(v){let s=String(v??'').trim().toUpperCase();return /^\d{1,4}$/.test(s)?s.padStart(4,'0'):s}
+async function b3Employees(){
+ let p=(function(){const panel=page('Employee Management');if(profile?.role==='engineer'){action(panel,'Reset PIN',()=>smtResetPinPage()); action(panel,'Change Password',()=>smtChangePasswordPage());}return panel;})(),e=epoch;try{let a=await rpc('smt6_b3_employee_compare');if(e!==epoch)return;
+ let f=el('input');f.type='file';f.accept='.xlsx';p.append(el('h3','นำเข้าไฟล์ QC & Admin — ตรวจสอบก่อนปรับทะเบียน'),f);
+ action(p,'นำเข้า Excel เพื่อเปรียบเทียบ',async()=>{if(!window.XLSX||!f.files.length)throw Error('เลือกไฟล์ XLSX');let w=XLSX.read(await f.files[0].arrayBuffer(),{type:'array'}),sheet=w.Sheets['ทบ.08-10-26 M'];if(!sheet)throw Error('ไม่พบ Sheet ทบ.08-10-26 M');
+ let rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:'',raw:true});let expect=['รหัส','รายชื่อ','ชื่อเล่น','ตำแหน่ง','แผนก'];if(!expect.every((v,i)=>String(rows[0][i+1]).trim()===v))throw Error('หัวคอลัมน์ไม่ตรง');
+ let result=[],seen=new Set();for(let r of rows.slice(1)){let id=b3NormalizeID(r[1]),name=String(r[2]??'').trim();if(!id&&!name)continue;if(!id||!name||seen.has(id))throw Error('รหัส/ชื่อไม่ครบหรือซ้ำ');seen.add(id);result.push({employee_id:id,full_name:name,nickname:String(r[3]??'').trim(),job_title:String(r[4]??'').trim(),source_department:String(r[5]??'').trim(),process_code:String(r[10]??'').trim()})}
+ if(!confirm('นำเข้า '+result.length+' รายการเพื่อเปรียบเทียบเท่านั้น?'))return;await rpc('smt6_b3_employee_stage_upload',{p_id:requestId(),p_rows:result});await b3Employees()});
+ report(p,['Employee ID','SMT Name','SMT Dept','Role','Active','Excel Name','Excel Dept','Excel Title','Review'],a.map(r=>[r.employee_id,r.full_name,r.department,r.role,r.active??'—',r.source_name,r.source_department,r.source_title,r.review]));
+ let b=el('section');p.append(b);b.append(el('h3','ตรวจสอบและปรับทะเบียนตามสิทธิ์'));
+ let s=b3Select(b,'พนักงาน',a,r=>r.employee_id+' | '+(r.full_name||r.source_name||'')+' | '+r.review,'employee_id'),name=field(b,'ชื่อ-นามสกุล'),nick=field(b,'ชื่อเล่น'),dept=field(b,'แผนก SMT ที่ตรวจสอบแล้ว'),title=field(b,'ตำแหน่ง'),active=selectField(b,'สถานะ',['Active','Inactive']),reason=field(b,'เหตุผลการเปลี่ยนแปลง');
+ s.onchange=()=>{let r=a.find(x=>x.employee_id===s.value);name.value=r?.source_name||r?.full_name||'';nick.value=r?.source_nickname||r?.nickname||'';dept.value=r?.department||'';title.value=r?.source_title||r?.job_title||'';active.value=r?.active?'Active':'Inactive'};
+ action(b,'บันทึกผลตรวจสอบพนักงาน',async()=>{if(!s.value||!reason.value.trim()||!dept.value.trim())throw Error('เลือกพนักงาน ระบุแผนก SMT และเหตุผล');if(!confirm('ยืนยันเปลี่ยนทะเบียนจริง? ไม่แก้สิทธิ์หัวหน้าอัตโนมัติ'))return;await rpc('smt6_b3_employee_review',{p_id:s.value,p_name:name.value,p_nickname:nick.value,p_dept:dept.value,p_title:title.value,p_active:active.value==='Active',p_reason:reason.value});await b3Employees()});
+ notice(p,'ไฟล์ Excel ไม่มีสถานะลาออกและแผนก Welding ไม่แยกทีม: ไม่ปิดสิทธิ์หรือย้ายแผนกอัตโนมัติ; บัญชีใหม่ต้องจัด Auth และ membership; บัญชีที่มี Auth ต้องทบทวนสิทธิ์เมื่อย้ายแผนก');
+ }catch(x){notice(p,x.message)}
+}
+
+
+async function b3StockFiltered(k,title){
+ let p=page('Current Stock — '+title),e=epoch;try{let rows=await rpc('smt6_fg_read');if(e!==epoch)return;rows=rows.filter(r=>Number(r[k])>0);report(p,['Item','Description','Drawing','Physical','OK','NG','HOLD','Reserved','Available','PCS'],rows.map(r=>[r.item_code,r.description,r.drawing_no,r.stock_qty,r.ok_qty,r.ng_qty,r.hold_qty,r.reserved_qty,r.available_qty,r[k]]));}catch(x){notice(p,x.message)}
+}
+async function b3Evidence(p,id){
+ let d=el('dialog');document.body.append(d);d.append(el('h3','รูปหลักฐานธุรกรรม'));action(d,'ปิด',()=>{d.close();d.remove()});d.showModal();
+ try{let photos=await rpc('smt6_b3_move_evidence',{p_tx:id});if(!photos.length)d.append(el('p','ไม่พบรูปหลักฐานที่บันทึกจากระบบ'));
+ for(let path of photos){let r=await api('/storage/v1/object/sign/smt6-fg-evidence/'+path.split('/').map(encodeURIComponent).join('/'),{expiresIn:120});let img=el('img');img.src=base+'/storage/v1'+r.signedURL;img.style.cssText='display:block;max-width:85vw;max-height:65vh;object-fit:contain';d.append(img)}
+ }catch(x){d.append(el('p',x.message))}
+}
+
+restoreSession();
+</script></body></html>
